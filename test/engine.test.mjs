@@ -189,3 +189,21 @@ test('engine edge: year-over-year leaves out months where the weather sources di
   const d = e.degradationFor({ setup: { warrantyPct: 0.5 }, bills, resultOf });
   assert.equal(d.pairs, 1); assert.ok(Math.abs(d.annualLossPct - 1.25) < 1e-9); assert.equal(d.warrantyPct, 0.5);
 });
+
+// T7d (task 24, impeccable P2/P3, 3 Dec 2026): the weather result on the bill's own answer, and the early tag as a chip plus a sentence.
+test('weatherLine: one plain sentence from the combined weather index', () => {
+  assert.equal(e.weatherLine(null), '');
+  assert.equal(e.weatherLine({ missing: true }), 'No weather data for these dates from either source.');
+  assert.equal(e.weatherLine({ wi: 0.88, uncertain: false, inferred: false }), 'Weather: the sun in this period was 12% cloudier than a typical period.');
+  assert.equal(e.weatherLine({ wi: 1.07, uncertain: false, inferred: false }), 'Weather: the sun in this period was 7% sunnier than a typical period.');
+  assert.equal(e.weatherLine({ wi: 0.996, uncertain: false, inferred: false }), 'Weather: the sun in this period was about the same as a typical period.');
+  assert.equal(e.weatherLine({ wi: 0.9, uncertain: true, inferred: false }), 'Weather: the sun in this period was 10% cloudier than a typical period. The two sources disagree, so this is uncertain.');
+  assert.equal(e.weatherLine({ wi: 0.9, uncertain: false, inferred: true }), 'Weather: the sun in this period was 10% cloudier than a typical period. This comes from one source only.');
+});
+test('earlyNote: says why the pace will move, in a sentence, for each season', () => {
+  assert.match(e.earlyNote('wet'), /^Your bills so far cover rainy months/);
+  assert.match(e.earlyNote('dry'), /^Your bills so far cover sunny months/);
+  assert.match(e.earlyNote('mixed'), /^You have under a year of bills/);
+  assert.equal(e.earlyNote('other'), '');
+  for (const k of ['wet', 'dry', 'mixed']) assert.ok(!e.earlyNote(k).includes('—') && e.earlyNote(k).endsWith('.'));
+});

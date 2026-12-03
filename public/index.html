@@ -147,8 +147,10 @@
   </section>
 
   <ol class="steps" aria-label="Your progress">
-    <li :class="{ on: step === 1, done: step > 1 }"><b>Step 1</b>Your system</li>
-    <li :class="{ on: step === 2, done: step > 2 }"><b>Step 2</b>Your bill</li>
+    <!-- Steps 1 and 2 jump to their sections (task 24, T7a, UI audit 14 Nov 2026): the rail looked tappable and was not. Step 3 is the
+         answer itself, so it stays plain text. Before setup is done, either button opens the system form. -->
+    <li class="go" :class="{ on: step === 1, done: step > 1 }"><button type="button" class="step-go" :aria-current="step === 1 ? 'step' : 'false'" @click="goStep(1)"><b>Step 1</b>Your system</button></li>
+    <li class="go" :class="{ on: step === 2, done: step > 2 }"><button type="button" class="step-go" :aria-current="step === 2 ? 'step' : 'false'" @click="goStep(2)"><b>Step 2</b>Your bill</button></li>
     <li :class="{ on: step === 3 }"><b>Step 3</b>Your answer</li>
   </ol>
 
@@ -310,7 +312,7 @@
                   <span class="hint">A kWh is one unit of electricity, what your meter counts.</span>
                   <input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.inverterKwh" :placeholder="prevHint(i, 'inverterKwh')">
                 </label>
-                <p class="warn wide" x-show="warnText(b, 'solar')" x-text="warnText(b, 'solar')"></p>
+                <p class="warn wide" role="status" x-show="warnText(b, 'solar')" x-text="warnText(b, 'solar')"></p>
                 <label class="wide">Sent to the grid, in your app (kWh, optional)
                   <span class="hint">Only if your app shows it. SCND compares it with your bill's kWh sent.</span>
                   <input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.appExportKwh"></label>
@@ -346,6 +348,8 @@
                 <div class="dial" x-effect="paintSvg($el, dial(b))"></div>
                 <p class="headline" x-text="headline(b)"></p>
                 <p class="sub" x-text="answerSub(b)"></p>
+                <!-- T7d (task 24, impeccable P3): the weather result next to the bill it belongs to, not only in the section below. -->
+                <p class="sub" x-show="weatherAnswer(b)" x-text="weatherAnswer(b)"></p>
                 <!-- PR definition matches the findings sheet (app.js "sources") and docs/SPEC.md F1: energy made over what the rated panels would make in that sun. -->
                 <div class="flag" x-show="result(b).weatherRejected" x-text="'Against this period\'s weather, PR works out at ' + fmt(result(b).prWeather, 2) + ', above what panels can make, so the weather data for these dates looks off. Showing PR against a typical year instead.'"></div>
                 <!-- Ticket #40 (Fred, 14 Nov 2026): a one-source weather index may clear a low month but not make one (calc.judgedPr). -->
@@ -375,6 +379,7 @@
                   </ul>
                   <p x-show="expectCard(b, i).moved" x-text="expectCard(b, i).moved"></p>
                   <p x-show="expectCard(b, i).promise"><span x-text="expectCard(b, i).promise"></span> <span class="early-tag" x-show="expectCard(b, i).early" x-text="expectCard(b, i).early"></span></p>
+                  <p class="help" x-show="expectCard(b, i).early" x-text="expectCard(b, i).earlyWhy"></p>
                   <p x-show="expectCard(b, i).nudge" x-text="expectCard(b, i).nudge"></p>
                 </section>
               </template>
@@ -390,7 +395,7 @@
                 <div class="grid">
                   <label>Bought from the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.importKwh" :placeholder="prevHint(i, 'importKwh')"></label>
                   <label>Sent to the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.exportKwh"></label>
-                  <p class="warn wide" x-show="warnText(b, 'sent')" x-text="warnText(b, 'sent')"></p>
+                  <p class="warn wide" role="status" x-show="warnText(b, 'sent')" x-text="warnText(b, 'sent')"></p>
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Bought and sent</summary>
                     <p class="help">A net metering bill has two lines: "Delivered" (kWh you bought from the grid) and "Received" (kWh you exported). If nothing was exported, enter 0.</p>
                   <p class="help"><a href="/guide/read-your-bill#metering">Where is this on my bill?</a> Look for the metering information: the kWh between the previous and present readings, for import and for export.</p></details></div>
@@ -428,8 +433,8 @@
                   <label class="wide">Export credit on your bill (₱, optional)
                     <span class="hint">The credit line on the net-metering part of your bill, as a positive amount. If you type it, SCND uses it instead of kWh sent times the rate.</span>
                     <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditBill"></label>
-                  <p class="warn wide" x-show="warnText(b, 'rate')" x-text="warnText(b, 'rate')"></p>
-                  <p class="warn wide" x-show="warnText(b, 'var')" x-text="warnText(b, 'var')"></p>
+                  <p class="warn wide" role="status" x-show="warnText(b, 'rate')" x-text="warnText(b, 'rate')"></p>
+                  <p class="warn wide" role="status" x-show="warnText(b, 'var')" x-text="warnText(b, 'var')"></p>
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
                     <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
                     <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought. If you typed the export credit from your bill, SCND uses that amount instead of kWh sent times the rate.</p>
@@ -611,6 +616,7 @@
             <div class="stat" x-show="paybackStats.promised !== null"><small>Promised pace</small><span class="early-tag" x-show="earlyTag" x-text="earlyTag"></span><b x-text="'₱' + fmt(paybackStats.promised, 0)"></b><em x-text="fmt(abs(paybackStats.gapPct), 0) + '% ' + (paybackStats.gapPct >= 0 ? 'ahead' : 'behind')"></em></div>
             <div class="stat" x-show="paybackStats.years !== null"><small>Payback at your pace</small><span class="early-tag" x-show="earlyTag" x-text="earlyTag"></span><b x-text="fmt(paybackStats.years, 1) + ' yr'"></b><em x-text="paybackStats.promisedYears ? 'promised ' + fmt(paybackStats.promisedYears, 1) + ' yr' : 'rough guide'"></em></div>
           </div>
+          <p class="help" x-show="earlyTag" x-text="earlyWhy"></p>
           <div class="legend" x-show="promisedPerDay">
             <span><i class="key" style="border-color:var(--c-save)"></i>Your savings</span>
             <span><i class="key" style="border-color:var(--c-promise)"></i>Promised pace</span>

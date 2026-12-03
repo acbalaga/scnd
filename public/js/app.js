@@ -397,6 +397,12 @@ document.addEventListener('alpine:init', () => {
     clearErr(name) { delete this.fieldErr[name]; },
     choosePlace() { this.pickPlace(); this.clearErr('place'); },
     startSetup() { this.started = true; this.$nextTick(() => { this.scrollTo('setup'); this.$refs.fPlace?.focus({ preventScroll: true }); }); },
+    // Step rail (task 24, T7a). Before setup is done there is nothing else to go to, so both steps open the system form.
+    goStep(n) {
+      if (!this.ready) { this.startSetup(); return; }
+      if (n === 1) { this.openSetup(); this.$nextTick(() => this.scrollTo('setup')); return; }
+      this.scrollTo('bills');
+    },
     openSheet() { this.showSheet = true; this.probeQr(); this.$nextTick(() => this.scrollTo('findings')); },
     toggleSheet() { if (this.showSheet) this.showSheet = false; else this.openSheet(); },
     openIfOutage(el, b) { el.open = num(b.outageHours) > 0; },
@@ -522,6 +528,8 @@ document.addEventListener('alpine:init', () => {
         + `<rect x="40" y="108" width="120" height="36" rx="7" fill="#0E1B2C"/><text class="lcd-lbl" x="48" y="130">PR</text>`
         + `<text class="lcd-ghost" x="152" y="135" text-anchor="end">8.88</text><text class="lcd-num" x="152" y="135" text-anchor="end">${pr}</text></svg>`;
     },
+    // One line on the bill's own answer (T7d, task 24); the breakdown stays under "Weather or system?".
+    weatherAnswer(b) { return engine.weatherLine(this.result(b)?.weather); },
     weatherTeaser(b) { const w = this.result(b)?.weather; return w && !w.missing ? `Index ${this.fmt(w.wi, 2)}` : (this.weather.status === 'done' ? 'No data' : (this.weather.status === 'failed' ? "Couldn't check" : 'Not checked')); },
     // Status line inside the two-low-months block: what the weather check is doing, and why it failed.
     get weatherStatusLine() {
@@ -719,12 +727,12 @@ document.addEventListener('alpine:init', () => {
     num,
     listAnd: (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]),
     decode(b) { return engine.decodeOf(b, this.result(b)); },
-    // C1 to C4 (Fred, 3 Dec 2026): "why your bill is not what you were told", in the owner's own numbers. Shown on the first and
-    // the latest answered bill. Figures: engine.expectationGap (energySplit, savings and billDecode).
+    // C1 to C4 (Fred, 3 Dec 2026): "why your bill is not what you were told", in the owner's own numbers. Shown on the latest answered
+    // bill only (T7d, task 24: it repeated on the first one). Figures: engine.expectationGap (energySplit, savings and billDecode).
     expectCard(b, i) {
       // Reads ver.fold only (like foldable), so a keystroke in one bill does not re-render every bill's card.
       this.ver.fold; const last = (model ??= raw.buildModel()).lastAnswered;
-      if (i !== this.firstAnswered && i !== last) return null;
+      if (i !== last) return null;
       const g = engine.expectationGap({ bill: b, bills: this.bills, resultOf: (x) => this.result(x) });
       if (!g) return null;
       const r = this.result(b), p = (v, d = 2) => '₱' + this.fmt(v, d), lines = [];
@@ -739,7 +747,7 @@ document.addEventListener('alpine:init', () => {
       // C3: more than SELF_USE_NUDGE_EXPORT_SHARE of the solar went to the grid.
       const n = calc.selfUseNudge({ g: num(b.inverterKwh), x: num(b.exportKwh), rImport: r.rImport, rExport: g.rExport });
       const nudge = n ? `Moving laundry, water heating or aircon pre-cooling into daytime is worth about ${p(n.shift)} for every kWh you move.` : '';
-      return { lines, moved, promise, early: promise && t.early ? this.earlyTag : '', nudge };
+      return { lines, moved, promise, early: promise && t.early ? this.earlyTag : '', earlyWhy: this.earlyWhy, nudge };
     },
     // C4: the app's export and the bill's export differ by more than APP_BILL_GAP_SHARE.
     appGap(b) {
@@ -820,8 +828,9 @@ document.addEventListener('alpine:init', () => {
     // Tag on the pace tiles while early, worded for the season the bills actually cover.
     get earlyTag() {
       const t = this.paybackStats; if (!t?.early) return '';
-      return { wet: 'Early: rainy months read low', dry: 'Early: sunny months read high', mixed: 'Early: under a year of bills' }[t.season];
+      return 'Early estimate';   // the reason is a sentence in earlyWhy (T7d, task 24): the old colon form read as a clause
     },
+    get earlyWhy() { const t = this.paybackStats; return t?.early ? engine.earlyNote(t.season) : ''; },
     get paybackText() {
       const t = this.paybackStats; if (!t) return '';
       // Early on, the tiles carry the numbers; this line only says why they will move.

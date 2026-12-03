@@ -145,7 +145,7 @@ test('html (B2): the bill numbers sit under the answer, inside the block that on
   assert.equal((html.match(/<legend>From your bill<\/legend>/g) ?? []).length, 0);
 });
 test('html (B3): each soft entry line sits under its field and never blocks', () => {
-  for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" x-show="warnText\\(b, '${g}'\\)"`));
+  for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" role="status" x-show="warnText\\(b, '${g}'\\)"`));
   assert.match(html, /@input="b\.chk = false" @change="b\.chk = true"/);   // shows on leaving a field, clears on the next edit
 });
 
@@ -208,4 +208,46 @@ test('about: the page exists in the guides set, is in every footer, the sitemap 
   assert.match(about, /<h2>Why it exists<\/h2>/);
   assert.match(about, /<h2>How it is paid for<\/h2>/);
   assert.match(about, /<h2>What SCND will never do<\/h2>/);
+});
+
+// T7a and T7c (task 24, UI audit 14 Nov 2026 and impeccable P2, 3 Dec 2026).
+test('step rail: steps 1 and 2 are buttons that jump to their sections, step 3 is plain text', () => {
+  const rail = html.match(/<ol class="steps"[\s\S]*?<\/ol>/)[0];
+  assert.equal((rail.match(/<button type="button" class="step-go"/g) ?? []).length, 2);
+  assert.match(rail, /@click="goStep\(1\)"/);
+  assert.match(rail, /@click="goStep\(2\)"/);
+  assert.doesNotMatch(rail, /goStep\(3\)/);
+  assert.match(rail, /:aria-current="step === 1 \? 'step' : 'false'"/);
+  assert.match(rail, /:aria-current="step === 2 \? 'step' : 'false'"/);
+  assert.match(app, /\n    goStep\(n\) \{/);
+});
+test('soft entry warnings are polite live regions', () => {
+  const warns = html.match(/<p class="warn wide"[^>]*>/g) ?? [];
+  assert.ok(warns.length >= 4);
+  for (const w of warns) assert.match(w, /role="status"/, w);
+});
+
+// T7b: Chivo Mono set the comma in a full cell ("₱10 , 800"). Stat figures take the comma and full stop from Chivo, which the
+// page already loads; the face stays Chivo Mono for everything else, and no new file is added.
+test('stat figures: comma and full stop come from Chivo, the rest from Chivo Mono, with no new font file', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  const faces = css.match(/@font-face \{ font-family:"Chivo Mono Stat"[^}]*\}/g) ?? [];
+  assert.equal(faces.length, 3);
+  const comma = faces.find((f) => f.includes('chivo-latin-wght-normal.woff2'));
+  assert.match(comma, /unicode-range:U\+002C, U\+002E;/);
+  const mono = faces.find((f) => f.includes('chivo-mono-latin-wght-normal.woff2'));
+  assert.doesNotMatch(mono, /U\+0000-00FF/, 'the mono face must not also cover the comma');
+  assert.match(mono, /U\+0000-002B, U\+002D, U\+002F-00FF/);
+  assert.match(css, /\.stat b \{ font:700 22px\/1\.25 "Chivo Mono Stat", var\(--num\);/);
+  for (const f of faces) assert.ok(existsSync(new URL('../public' + f.match(/url\("([^"]+)"\)/)[1], import.meta.url)), f);
+});
+
+test('T7d: the expectation card shows on the latest answered bill only, the weather line sits in the answer, and the early tag is short', () => {
+  assert.match(app, /if \(i !== last\) return null;/);
+  assert.doesNotMatch(app, /i !== this\.firstAnswered && i !== last/);
+  assert.match(html, /<p class="sub" x-show="weatherAnswer\(b\)" x-text="weatherAnswer\(b\)"><\/p>/);
+  assert.match(app, /return 'Early estimate';/);
+  assert.doesNotMatch(app, /Early: /);
+  assert.match(html, /<p class="help" x-show="earlyTag" x-text="earlyWhy"><\/p>/);
+  assert.match(html, /<p class="help" x-show="expectCard\(b, i\)\.early" x-text="expectCard\(b, i\)\.earlyWhy"><\/p>/);
 });

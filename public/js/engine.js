@@ -191,6 +191,24 @@ export function paybackStats({ setup, cumulative, bills, resultOf, minDays }) {
   return { saved: last.saved, days: last.day, promised, gapPct: promised ? (last.saved / promised - 1) * 100 : null, years, banked, promisedYears: yrs > 0 ? yrs : null, cost: cost > 0 ? cost : null, early, season };
 }
 
+// One sentence for the bill's own answer: what the weather did in this period (task 24, T7d). w is weatherFor's result.
+// The index is the sun in the period over a typical period for the same dates, so below 1.00 is cloudier. The full breakdown
+// stays in "Weather or system?".
+export function weatherLine(w) {
+  if (!w) return '';
+  if (w.missing) return 'No weather data for these dates from either source.';
+  const pct = Math.round(Math.abs(w.wi - 1) * 100);
+  const how = pct === 0 ? 'about the same as a typical period' : `${pct}% ${w.wi < 1 ? 'cloudier' : 'sunnier'} than a typical period`;
+  return `Weather: the sun in this period was ${how}.` + (w.uncertain ? ' The two sources disagree, so this is uncertain.' : '') + (w.inferred ? ' This comes from one source only.' : '');
+}
+
+// Why an early pace will move, as a sentence (task 24, T7d). season is paybackStats().season. The tag next to it stays short.
+export function earlyNote(season) {
+  return { wet: 'Your bills so far cover rainy months, when sun and savings run low, so this pace may read slower than a full year would.',
+    dry: 'Your bills so far cover sunny months, when sun and savings run high, so this pace may read faster than a full year would.',
+    mixed: 'You have under a year of bills, so this pace will settle as more come in.' }[season] ?? '';
+}
+
 // F8: same-month weather-adjusted PR, one year apart, paired by the month and year of each bill's midpoint.
 // null until the bills span 13 months and have a weather check. Adds warrantyPct to calc.degradation's result.
 export function degradationFor({ setup, bills, resultOf }) {
