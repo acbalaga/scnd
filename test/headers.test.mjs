@@ -34,6 +34,13 @@ test('headers: every path gets the CSP and the security headers', () => {
   assert.match(CSP, /(^|; )upgrade-insecure-requests(;|$)/);
 });
 
+// T6 (task 24, Fred, 3 Dec 2026): the live response had no Strict-Transport-Security. A year, subdomains included. No `preload`
+// until the DNS items in docs/NEXT.md #52 are done: preload is hard to undo and covers every subdomain.
+test('headers: HSTS for a year with subdomains, and no preload yet', () => {
+  assert.equal(all['strict-transport-security'], 'max-age=31536000; includeSubDomains');
+  assert.doesNotMatch(all['strict-transport-security'], /preload/i);
+});
+
 test('headers: fonts are cached for a year as immutable, nothing else is', () => {
   const rules = parseHeaders(read('public/_headers'));
   assert.equal(rules['/fonts/*']['cache-control'], 'public, max-age=31536000, immutable');
