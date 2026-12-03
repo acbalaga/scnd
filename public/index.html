@@ -239,7 +239,8 @@
       </div>
 
       <template x-for="(b, i) in bills" :key="b.id">
-        <article class="card">
+        <!-- B3 (Fred, 3 Dec 2026): a soft check shows after the owner leaves a field and clears as soon as they edit again. -->
+        <article class="card" @input="b.chk = false" @change="b.chk = true">
           <div class="bill-head">
             <div class="bill-title"><h3 tabindex="-1" x-text="billTitle(b, i)"></h3><span class="chip" :class="chipClass(b)" x-text="chipText(b)"></span></div>
             <span class="row" style="margin:0">
@@ -260,8 +261,8 @@
             <fieldset class="src">
               <legend>Billing period</legend>
               <div class="grid">
-                <label>Reading date, start<input type="date" x-model="b.start"></label>
-                <label>Reading date, end<input type="date" x-model="b.end"></label>
+                <label>Reading date, start<input type="date" x-model="b.start" @change="settle(b)"></label>
+                <label>Reading date, end<input type="date" x-model="b.end" @change="settle(b)"></label>
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Reading dates</summary>
                   <p class="help">Your bill shows a "Previous reading date" and a "Present reading date". A billing period rarely matches a calendar month, so SCND uses these two dates.</p></details></div>
                 <!-- Optional, so it stays folded and out of the path to the answer (dates, then solar kWh). Opens when it holds a value. -->
@@ -277,8 +278,9 @@
               <div class="grid">
                 <label class="wide"><span x-text="s.hybrid ? 'PV yield in that period (kWh)' : 'Solar produced in that period (kWh)'"></span>
                   <span class="hint">A kWh is one unit of electricity, what your meter counts.</span>
-                  <input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.inverterKwh" :placeholder="prevHint(i, 'inverterKwh')">
+                  <input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.inverterKwh" :placeholder="prevHint(i, 'inverterKwh')" @change="settle(b)">
                 </label>
+                <p class="warn wide" x-show="warnText(b, 'solar')" x-text="warnText(b, 'solar')"></p>
                 <template x-if="s.hybrid">
                   <div class="wide grid">
                     <label>Battery charged (kWh)<span class="hint">Energy that went into the battery. Check the Battery page of your app.</span>
@@ -294,65 +296,12 @@
                   <p class="help" x-show="s.hybrid">In a hybrid inverter app, find "Battery charge" and "Battery discharge" for the same dates and add up the daily totals. "Home load" only appears if your inverter has a CT meter.</p></details></div>
               </div>
             </fieldset>
-
-            <fieldset class="src">
-              <legend>From your bill</legend>
-              <div class="grid">
-                <label>Bought from the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.importKwh" :placeholder="prevHint(i, 'importKwh')"></label>
-                <label>Sent to the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.exportKwh"></label>
-                <div class="wide help-row"><details class="optional"><summary>? What is this? Bought and sent</summary>
-                  <p class="help">A net metering bill has two lines: "Delivered" (kWh you bought from the grid) and "Received" (kWh you exported). If nothing was exported, enter 0.</p></details></div>
-
-                <!-- Amounts or per kWh: some utilities print only the peso amount for each charge (owner feedback, 4 Oct 2026). -->
-                <div class="wide seg-row">
-                  <span class="seg-label" :id="'unit' + b.id">Your bill shows the charges as</span>
-                  <div class="seg" role="radiogroup" :aria-labelledby="'unit' + b.id">
-                    <label :class="{ on: b.chargeUnit !== 'rate' }"><input type="radio" value="amount" :name="'unit-' + b.id" x-model="b.chargeUnit">₱ amount</label>
-                    <label :class="{ on: b.chargeUnit === 'rate' }"><input type="radio" value="rate" :name="'unit-' + b.id" x-model="b.chargeUnit">₱ per kWh</label>
-                  </div>
-                </div>
-                <template x-if="b.chargeUnit !== 'rate'">
-                  <div class="wide grid">
-                    <label>Generation charge (₱)
-                      <span class="hint">The peso amount on the "Generation" line, before the export credit. SCND divides it by the kWh you bought to get the export credit rate, unless your bill prints the credit below.</span>
-                      <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.genAmount" :placeholder="genHint(b, i)"></label>
-                    <label>Variable charges (₱)
-                      <span class="hint">Bill lines that grow with kWh, before the export credit.</span>
-                      <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.varCharges" :placeholder="varHint(b, i)"></label>
-                  </div>
-                </template>
-                <template x-if="b.chargeUnit === 'rate'">
-                  <div class="wide grid">
-                    <!-- A2 (Fred, 3 Dec 2026): Meralco credits exports at the monthly blended generation cost and prints the export credit rate
-                         on its net-metering bill (Meralco net-metering FAQ Q11, read 3 Dec 2026). The key stays genRate, so save files are unchanged. -->
-                    <label>Export credit rate (₱ per kWh)
-                      <span class="hint">Your bill may print this on the net-metering lines. If it does not, use the generation charge per kWh. Most bills use the same figure.</span>
-                      <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.genRate" :placeholder="genHint(b, i)"></label>
-                    <label>Variable charges (₱ per kWh)
-                      <span class="hint">The per kWh rates of the lines that grow with kWh, added up.</span>
-                      <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.varRate" :placeholder="varHint(b, i)"></label>
-                  </div>
-                </template>
-                <label class="wide">Export credit on your bill (₱, optional)
-                  <span class="hint">The credit line on the net-metering part of your bill, as a positive amount. If you type it, SCND uses it instead of kWh sent times the rate.</span>
-                  <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditBill"></label>
-                <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
-                  <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
-                  <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought.</p></details></div>
-
-                <label class="wide">Total amount due (₱, optional)<input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
-                <!-- A1 (Fred, 3 Dec 2026): optional, overrides the carry-in SCND works out from the earlier bills. -->
-                <label class="wide">Credit carried from last bill (₱, optional)
-                  <span class="hint">If your bill shows a credit brought forward from last month, type it here.</span>
-                  <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditIn"></label>
-              </div>
-            </fieldset>
           </details>
 
           <!-- Empty state: say exactly what is missing -->
           <div class="flag" x-show="gapBefore(b)" x-text="gapBefore(b) ? 'No bill for ' + fmtRange(gapBefore(b).from, gapBefore(b).to) + '. Add it if you have it: low months either side of a gap are not counted as two in a row, and savings to date leave out the missing days.' : ''"></div>
           <p class="nudge" x-show="needsPR(b).length" x-text="'To see your answer, add ' + needsPR(b).join(' and ') + '.'"></p>
-          <p class="nudge" x-show="needsSavings(b).length" x-text="'Your PR is below. To see what solar saved you, also add ' + listAnd(needsSavings(b)) + '.'"></p>
+          <p class="nudge" x-show="needsSavings(b).length" x-text="'Your PR is below. To see what solar saved you, also add ' + listAnd(needsSavings(b)) + ' under \'Numbers from your bill\'.'"></p>
           <template x-if="result(b)"><div>
             <template x-for="e in result(b).errors" :key="e"><p class="err" x-text="e"></p></template>
           </div></template>
@@ -382,6 +331,65 @@
                 </div>
                 <p class="help" x-show="result(b).band === 'red' && !redRaised(b)" style="text-align:center">We wait for a second low month before raising a flag, because satellite sun data can be off by 5 to 10% for a single month.</p>
               </div>
+
+              <!-- B2 (Fred, 3 Dec 2026): the bill numbers only matter once PR shows, so they sit under the answer, not above it. -->
+              <details class="inputs" :open="b.openBill" @toggle="b.openBill = $event.target.open">
+                <summary>Numbers from your bill</summary>
+              <fieldset class="src" aria-label="From your bill">
+                <div class="grid">
+                  <label>Bought from the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.importKwh" :placeholder="prevHint(i, 'importKwh')"></label>
+                  <label>Sent to the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.exportKwh"></label>
+                  <p class="warn wide" x-show="warnText(b, 'sent')" x-text="warnText(b, 'sent')"></p>
+                  <div class="wide help-row"><details class="optional"><summary>? What is this? Bought and sent</summary>
+                    <p class="help">A net metering bill has two lines: "Delivered" (kWh you bought from the grid) and "Received" (kWh you exported). If nothing was exported, enter 0.</p></details></div>
+
+                  <!-- Amounts or per kWh: some utilities print only the peso amount for each charge (owner feedback, 4 Oct 2026). -->
+                  <div class="wide seg-row">
+                    <span class="seg-label" :id="'unit' + b.id">Your bill shows the charges as</span>
+                    <div class="seg" role="radiogroup" :aria-labelledby="'unit' + b.id">
+                      <label :class="{ on: b.chargeUnit !== 'rate' }"><input type="radio" value="amount" :name="'unit-' + b.id" x-model="b.chargeUnit">₱ amount</label>
+                      <label :class="{ on: b.chargeUnit === 'rate' }"><input type="radio" value="rate" :name="'unit-' + b.id" x-model="b.chargeUnit">₱ per kWh</label>
+                    </div>
+                  </div>
+                  <template x-if="b.chargeUnit !== 'rate'">
+                    <div class="wide grid">
+                      <label>Generation charge (₱)
+                        <span class="hint">The peso amount on the "Generation" line, before the export credit.</span>
+                        <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.genAmount" :placeholder="genHint(b, i)"></label>
+                      <label>Variable charges (₱)
+                        <span class="hint">Bill lines that grow with kWh, before the export credit.</span>
+                        <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.varCharges" :placeholder="varHint(b, i)"></label>
+                    </div>
+                  </template>
+                  <template x-if="b.chargeUnit === 'rate'">
+                    <div class="wide grid">
+                      <!-- A2 (Fred, 3 Dec 2026): Meralco credits exports at the monthly blended generation cost and prints the export credit rate
+                           on its net-metering bill (Meralco net-metering FAQ Q11, read 3 Dec 2026). The key stays genRate, so save files are unchanged. -->
+                      <label>Export credit rate (₱ per kWh)
+                        <span class="hint">Your bill may print this on the net-metering lines. If it does not, use the generation charge per kWh. Most bills use the same figure.</span>
+                        <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.genRate" :placeholder="genHint(b, i)"></label>
+                      <label>Variable charges (₱ per kWh)
+                        <span class="hint">The per kWh rates of the lines that grow with kWh, added up.</span>
+                        <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.varRate" :placeholder="varHint(b, i)"></label>
+                    </div>
+                  </template>
+                  <label class="wide">Export credit on your bill (₱, optional)
+                    <span class="hint">The credit line on the net-metering part of your bill, as a positive amount. If you type it, SCND uses it instead of kWh sent times the rate.</span>
+                    <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditBill"></label>
+                  <p class="warn wide" x-show="warnText(b, 'rate')" x-text="warnText(b, 'rate')"></p>
+                  <p class="warn wide" x-show="warnText(b, 'var')" x-text="warnText(b, 'var')"></p>
+                  <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
+                    <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
+                    <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought. If you typed the export credit from your bill, SCND uses that amount instead of kWh sent times the rate.</p></details></div>
+
+                  <label class="wide">Total amount due (₱, optional)<input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
+                  <!-- A1 (Fred, 3 Dec 2026): optional, overrides the carry-in SCND works out from the earlier bills. -->
+                  <label class="wide">Credit carried from last bill (₱, optional)
+                    <span class="hint">If your bill shows a credit brought forward from last month, type it here.</span>
+                    <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditIn"></label>
+                </div>
+              </fieldset>
+              </details>
 
               <!-- Weather or system? (F4) -->
               <details class="sec">
@@ -489,6 +497,11 @@
                   <template x-for="f in decode(b).flags" :key="f"><div class="flag" x-text="decodeFlagText(f)"></div></template>
                 </div></template></div>
               </details>
+
+              <!-- B4 (Fred, 3 Dec 2026): a path to the next bill from the last one, so the owner does not scroll to the end of the list. -->
+              <div class="row" x-show="i === bills.length - 1">
+                <button type="button" @click="addBill()">Add next bill</button>
+              </div>
 
               <div style="padding-top:16px" x-show="result(b).flags.length">
                 <template x-for="f in result(b).flags" :key="f"><div class="flag" x-text="flagText(f)"></div></template>

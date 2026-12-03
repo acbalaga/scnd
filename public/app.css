@@ -135,6 +135,7 @@ button.primary { background:var(--sun); border-color:var(--btn-edge); color:var(
 button.primary:active { transform:translateY(3px); box-shadow:none; }
 button.link { display:inline-flex; align-items:center; text-align:left; border:0; padding:0 8px; min-height:44px; color:var(--link); background:none; box-shadow:none; font-size:16px; } button.link:active { transform:none; }
 .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:14px; }
+.warn { color:var(--amber); font-size:13px; font-weight:500; margin:2px 0 0; }   /* B3: soft entry check, never blocks */
 .err { color:var(--red); font-size:14px; margin:8px 0 0; }
 .flag { background:var(--amber-bg); color:var(--amber); border-radius:12px; padding:10px 12px; margin:10px 0 0; font-size:14px; }
 /* Two-low-months block: neutral surface so the copy, not the colour, carries it; red only on the marker and label. */

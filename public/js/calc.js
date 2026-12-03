@@ -540,3 +540,31 @@ export function sanityFlags({ kWp, acKw, exportKwh, netMeteringActive, outageHou
   if (Number.isFinite(outageHours) && outageHours > 0) flags.push('outage');
   return flags;
 }
+
+// ---------- Soft sanity warnings at entry (B3) ----------
+
+// Soft display checks, set by Fred, 3 Dec 2026. They only draw an amber line under a field after the owner finishes
+// typing; they never block, change a result, or decide a PR band. Not thresholds in the pass/fail sense.
+export const WARN_SOLAR_MAX_KWH_PER_KWP_DAY = 6;   // more than this many kWh per kWp per day is more than panels make
+export const WARN_SOLAR_MIN_KWH_PER_KWP_DAY = 1;   // less than this is low for a working system
+export const WARN_RATE_MIN_PHP = 4, WARN_RATE_MAX_PHP = 15;          // export credit rate or generation charge, pesos per kWh
+export const WARN_VAR_PER_KWH_MIN_PHP = 6, WARN_VAR_PER_KWH_MAX_PHP = 20;   // variable charges divided by kWh bought
+
+// Returns the warnings that apply, each { id, ...numbers the copy needs }. Any input that is not a finite number is skipped.
+//   days: length of the billing period; solarKwh: from the inverter app; exportKwh: kWh sent; hybrid: skips the
+//   "sent more than the panels made" check, because a battery can export stored energy; exportRate: peso per kWh;
+//   importKwh and varCharges: kWh bought and the variable charges in pesos.
+export function entryWarnings({ kWp, days, solarKwh, exportKwh, hybrid, exportRate, importKwh, varCharges }) {
+  const out = [], ok = (...v) => v.every(Number.isFinite);
+  if (ok(kWp, days, solarKwh) && kWp > 0 && days > 0) {
+    if (solarKwh > WARN_SOLAR_MAX_KWH_PER_KWP_DAY * kWp * days) out.push({ id: 'solar_high', days });
+    else if (solarKwh > 0 && solarKwh < WARN_SOLAR_MIN_KWH_PER_KWP_DAY * kWp * days) out.push({ id: 'solar_low', days });
+  }
+  if (!hybrid && ok(solarKwh, exportKwh) && exportKwh > solarKwh) out.push({ id: 'export_above_solar' });
+  if (ok(exportRate) && exportRate > 0 && (exportRate < WARN_RATE_MIN_PHP || exportRate > WARN_RATE_MAX_PHP)) out.push({ id: 'rate_unusual', rate: exportRate });
+  if (ok(importKwh, varCharges) && importKwh > 0 && varCharges > 0) {
+    const r = varCharges / importKwh;
+    if (r < WARN_VAR_PER_KWH_MIN_PHP || r > WARN_VAR_PER_KWH_MAX_PHP) out.push({ id: 'var_rate_unusual', rate: r });
+  }
+  return out;
+}

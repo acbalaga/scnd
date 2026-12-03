@@ -460,3 +460,38 @@ test('impliedPr golden and edge: promised kWh over the sun the panels get', () =
   assert.ok(c.prTooHigh(c.impliedPr({ promisedKwhYear: 9500, kWp: 5, hPoaYear: 2000 })));
   assert.ok(c.isError(c.impliedPr({ promisedKwhYear: 0, kWp: 5, hPoaYear: 2000 })));
 });
+
+// ---- entryWarnings (B3, Fred, 3 Dec 2026): soft display checks, tested at each edge ----
+const W = (o) => c.entryWarnings({ kWp: 5, days: 30, solarKwh: 500, exportKwh: 100, hybrid: false, exportRate: 9.7, importKwh: 300, varCharges: 3600, ...o }).map((x) => x.id);
+test('entryWarnings golden: a normal bill raises nothing', () => assert.deepEqual(W({}), []));
+test('entryWarnings edge: solar above 6 x kWp x days warns, at the edge it does not', () => {
+  assert.deepEqual(W({ solarKwh: 900, exportKwh: 0 }), []);            // 6 x 5 x 30 = 900
+  assert.deepEqual(W({ solarKwh: 900.5, exportKwh: 0 }), ['solar_high']);
+  assert.equal(c.entryWarnings({ kWp: 5, days: 30, solarKwh: 900.5 })[0].days, 30);
+});
+test('entryWarnings edge: solar below 1 x kWp x days warns when above zero, at the edge it does not', () => {
+  assert.deepEqual(W({ solarKwh: 150, exportKwh: 0 }), []);            // 1 x 5 x 30 = 150
+  assert.deepEqual(W({ solarKwh: 149, exportKwh: 0 }), ['solar_low']);
+  assert.deepEqual(W({ solarKwh: 0, exportKwh: 0 }), []);
+});
+test('entryWarnings edge: kWh sent above solar kWh warns on an on-grid system only', () => {
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 500 }), []);
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 501 }), ['export_above_solar']);
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 501, hybrid: true }), []);
+});
+test('entryWarnings edge: an export rate outside 4 to 15 warns, the edges do not', () => {
+  for (const r of [4, 15]) assert.deepEqual(W({ exportRate: r }), []);
+  for (const r of [3.99, 15.01, 2910]) assert.deepEqual(W({ exportRate: r }), ['rate_unusual']);
+  assert.deepEqual(W({ exportRate: 0 }), []);   // empty or zero is not an "unusual rate"
+});
+test('entryWarnings edge: variable charges per kWh bought outside 6 to 20 warn, the edges do not', () => {
+  assert.deepEqual(W({ varCharges: 1800 }), []);     // 6.00
+  assert.deepEqual(W({ varCharges: 6000 }), []);     // 20.00
+  assert.deepEqual(W({ varCharges: 1799 }), ['var_rate_unusual']);
+  assert.deepEqual(W({ varCharges: 6001 }), ['var_rate_unusual']);
+  near(c.entryWarnings({ importKwh: 300, varCharges: 9000 })[0].rate, 30);
+});
+test('entryWarnings edge: missing numbers are skipped, not warned about', () => {
+  assert.deepEqual(c.entryWarnings({}), []);
+  assert.deepEqual(c.entryWarnings({ kWp: 5, days: NaN, solarKwh: 1e6 }), []);
+});
