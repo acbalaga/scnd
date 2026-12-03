@@ -307,7 +307,6 @@
           <!-- Empty state: say exactly what is missing -->
           <div class="flag" x-show="gapBefore(b)" x-text="gapBefore(b) ? 'No bill for ' + fmtRange(gapBefore(b).from, gapBefore(b).to) + '. Add it if you have it: low months either side of a gap are not counted as two in a row, and savings to date leave out the missing days.' : ''"></div>
           <p class="nudge" x-show="needsPR(b).length" x-text="'To see your answer, add ' + needsPR(b).join(' and ') + '.'"></p>
-          <p class="nudge" x-show="needsSavings(b).length" x-text="'Your PR is below. To see what solar saved you, also add ' + listAnd(needsSavings(b)) + ' under \'Numbers from your bill\'.'"></p>
           <template x-if="result(b)"><div>
             <template x-for="e in result(b).errors" :key="e"><p class="err" x-text="e"></p></template>
           </div></template>
@@ -357,6 +356,8 @@
               <!-- B2 (Fred, 3 Dec 2026): the bill numbers only matter once PR shows, so they sit under the answer, not above it. -->
               <details class="inputs" :open="b.openBill" @toggle="b.openBill = $event.target.open">
                 <summary>Numbers from your bill</summary>
+                <!-- Re-score fix (3 Dec 2026): the cue sits with the fields it asks for, so it no longer pushes the dial down. -->
+                <p class="nudge" x-show="needsSavings(b).length" x-text="'To see what solar saved you, add ' + listAnd(needsSavings(b)) + '.'"></p>
               <fieldset class="src" aria-label="From your bill">
                 <div class="grid">
                   <label>Bought from the grid (kWh)<input type="number" min="0" step="any" inputmode="decimal" x-model.number="b.importKwh" :placeholder="prevHint(i, 'importKwh')"></label>
