@@ -371,3 +371,12 @@ p.err[role=alert] { margin:0 0 12px; } label > .err { margin-top:4px; }
 .guide .sources { font-size:14px; color:var(--muted); margin:18px 0; } .guide .sources h2 { font-size:17px; margin:0 0 6px; }
 .guide .sources ul { padding-left:20px; margin:0; } .guide .sources li { margin:6px 0; }
 .guide .foot-guides { font-size:14px; color:var(--muted); margin-top:22px; padding-top:14px; border-top:1.5px solid var(--edge); }
+
+/* Generic bill guide (D2, 3 Dec 2026): the made-up bill drawn inline, numbered to match the sections. */
+.guide figure.bill { margin:18px 0 6px; } .guide figure.bill figcaption { font-size:14px; color:var(--muted); margin-top:8px; max-width:62ch; }
+.billsvg { display:block; width:100%; max-width:460px; height:auto; }
+.billsvg text { fill:var(--ink); font-family:"Chivo Mono", ui-monospace, monospace; }
+.billsvg .paper { fill:var(--soft); stroke:var(--edge); stroke-width:1.5; } .billsvg .rl { stroke:var(--line); stroke-width:1; }
+.billsvg .co { fill:var(--link); } .billsvg text.con { fill:var(--card); font-family:var(--body); }
+.guide article h2 .n { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; margin-right:8px; border-radius:50%; background:var(--link); color:var(--card); font:700 14px/1 var(--body); vertical-align:2px; }
+.guide article h2[id] { scroll-margin-top:12px; }

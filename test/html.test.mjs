@@ -94,7 +94,7 @@ test('guides: each page has a title, description, matching canonical and only th
 test('guides: sitemap and footer links point at files we ship', () => {
   const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
   const locs = [...sitemap.matchAll(/<loc>https:\/\/myscnd\.app(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
-  const linked = [...html.matchAll(/href="(\/guide\/[^"]+)"/g)].map((m) => m[1]);
+  const linked = [...html.matchAll(/href="(\/guide\/[^"#]+)["#]/g)].map((m) => m[1]);
   for (const p of [...locs.filter((x) => x !== '/'), ...linked]) assert.ok(existsSync(new URL('../public' + p + '.html', import.meta.url)), p);
   assert.equal(locs.length, guides.length + 1);
 });

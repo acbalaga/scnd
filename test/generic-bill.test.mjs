@@ -3,7 +3,7 @@
 // billDecode, fed the fields an owner would copy from it, must reconcile within ROUND_PHP.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as calc from '../public/js/calc.js';
 
 const bill = JSON.parse(readFileSync(new URL('./fixtures-generic-bill.json', import.meta.url), 'utf8'));
@@ -48,4 +48,35 @@ test('A4: a discount larger than the fixed charges makes "other" negative and th
   assert.ok(d.other < -calc.ROUND_PHP); assert.ok(d.flags.includes('total_below_charges'));
   const html = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   assert.match(html, /total_below_charges:.*discount/);
+});
+
+// D (Fred, 3 Dec 2026): the guide's illustration is drawn from the fixture, so every figure on it must be in the fixture, and the
+// anchors the bill form links to (B1) must exist on the page.
+const guide = readFileSync(new URL('../public/guide/read-your-bill.html', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const money = (v) => v.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+test('guide (D2): the illustration carries the fixture\'s figures', () => {
+  const svg = guide.match(/<svg[\s\S]*?<\/svg>/)[0], text = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join(' | ');
+  const figures = [...bill.variable.map((l) => l.amount), ...bill.fixed.map((l) => l.amount), bill.currentCharges, bill.unpaidEarlierBills, bill.totalAmountDue, -nm.exportCredit, nm.creditBroughtForward];
+  for (const f of figures) assert.ok(text.includes(money(f)), `figure ${money(f)} is on the illustration`);
+  for (const r of Object.values(bill.metering)) for (const n of [r.previous, r.present, r.kwh]) assert.ok(text.includes(n.toLocaleString('en-US')), `reading ${n}`);
+  assert.ok(text.includes(nm.exportCreditRate.toFixed(4)));
+  assert.match(guide, /Illustration with made-up numbers\. Not any utility's bill\. Your bill's labels and order may differ\./);
+  assert.equal([...svg.matchAll(/class="con">(\d)</g)].map((m) => m[1]).join(''), '12345678', 'callouts 1 to 8 in order');
+});
+test('guide (D3, B1): the eight sections have anchors, and every link from the bill form lands on one', () => {
+  for (const id of ['period', 'metering', 'variable', 'fixed', 'discounts', 'export', 'total', 'slips']) assert.match(guide, new RegExp(`<h2 id="${id}">`), id);
+  const links = [...app.matchAll(/href="\/guide\/read-your-bill#([a-z]+)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 6);
+  for (const l of links) assert.ok(guide.includes(`id="${l}"`), `#${l}`);
+});
+test('guide (D4): sources are dated and the six named sources are linked', () => {
+  const src = guide.slice(guide.indexOf('<section class="sources">'));
+  for (const host of ['celcor.com.ph', 'meralco.com.ph/residential/energy-solutions', 'meralco.com.ph/residential/understand-your-bill', 'davaolight.com', 'philstar.com', 'gmanetwork.com']) assert.ok(src.includes(host), host);
+  assert.equal((src.match(/<li>/g) ?? []).length, 6);
+  assert.ok([...src.matchAll(/<li>[\s\S]*?<\/li>/g)].every((m) => /\((read )?\d{1,2} \w{3} 2026\)/.test(m[0])));
+  assert.match(guide, /See how one utility shows it/);
+});
+test('guide (D5): there are no per-utility bill pages', () => {
+  assert.deepEqual(readdirSync(new URL('../public/guide/', import.meta.url)).filter((f) => /^bill-/.test(f)), []);
 });
