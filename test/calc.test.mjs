@@ -213,14 +213,45 @@ test('energySplit edge: S < 0 returns an error object, not a number', () => {
 // ---- money ----
 test('importRate golden: 3000 / 300 kWh = 10 per kWh', () => near(c.importRate({ variableCharges: 3000, i: 300 }), 10));
 test('importRate edge: zero import is an error', () => assert.ok(c.isError(c.importRate({ variableCharges: 3000, i: 0 }))));
-test('savings golden: 250 x 10 + 150 x 5 = 3250', () => near(c.savings({ s: 250, x: 150, rImport: 10, rExport: 5 }), 3250));
-test('savings edge: negative self-consumption is an error', () => assert.ok(c.isError(c.savings({ s: -1, x: 0, rImport: 10, rExport: 5 }))));
-test('savings edge: export credit counts only up to the variable charges', () => {
-  // 500 kWh exported at 9.70 = 4,850 credit against 1,200 variable charges: only 1,200 counts.
-  near(c.savings({ s: 100, x: 500, rImport: 12, rExport: 9.7, creditCap: 1200 }), 100 * 12 + 1200);
-  near(c.uncountedCredit({ x: 500, rExport: 9.7, creditCap: 1200 }), 3650);
-  near(c.savings({ s: 250, x: 150, rImport: 10, rExport: 5, creditCap: 3600 }), 3250);   // under the cap: unchanged
-  assert.equal(c.uncountedCredit({ x: 150, rExport: 5, creditCap: 3600 }), 0);
+test('savings golden: 250 x 10 + 150 x 5 = 3250', () => near(c.savings({ s: 250, rImport: 10, creditApplied: 150 * 5 }), 3250));
+test('savings edge: negative self-consumption is an error', () => assert.ok(c.isError(c.savings({ s: -1, rImport: 10, creditApplied: 0 }))));
+test('savings golden: solar used x buying rate + the credit applied', () => {
+  near(c.savings({ s: 100, rImport: 12, creditApplied: 1200 }), 100 * 12 + 1200);
+  assert.ok(c.isError(c.savings({ s: 100, rImport: 12, creditApplied: -1 })));
+});
+
+// ---- creditChain (A1, 3 Dec 2026). Worked example, made-up numbers: 9.70 per kWh is Meralco's September 2026 generation charge. ----
+// Bill 1: 1 Mar to 1 Apr, 500 kWh sent, variable charges 1,200. Bill 2: 1 Apr to 1 May, 200 kWh, 4,000. Bill 3: 21 May to 21 Jun (20-day gap), 300 kWh, 3,000.
+const chainRows = (extra = {}) => [
+  { start: '2026-03-01', end: '2026-04-01', earned: 500 * 9.7, cap: 1200 },
+  { start: '2026-04-01', end: '2026-05-01', earned: 200 * 9.7, cap: 4000, ...extra[1] },
+  { start: '2026-05-21', end: '2026-06-21', earned: 300 * 9.7, cap: 3000, ...extra[2] },
+];
+test('creditChain golden: the credit that does not fit is banked, used on the next bill, and a gap breaks the chain', () => {
+  const [a, b, d] = c.creditChain(chainRows());
+  near(a.carriedIn, 0); near(a.applied, 1200); near(a.carriedOut, 3650); assert.equal(a.carryUnknown, false);
+  near(b.carriedIn, 3650); near(b.available, 5590); near(b.applied, 4000); near(b.carriedOut, 1590); assert.equal(b.mismatch, null);
+  near(d.carriedIn, 0); near(d.applied, 2910); near(d.carriedOut, 0); assert.equal(d.carryUnknown, true);
+  near(a.applied + b.applied + d.applied, 1200 + 4000 + 2910);   // each peso counted once, in the bill that used it
+});
+test('creditChain: a carry-in the owner typed that matches raises no line; one that does not does, and overrides', () => {
+  const ok = c.creditChain(chainRows({ 1: { ownerCarryIn: 3650 } }))[1];
+  assert.equal(ok.mismatch, null); near(ok.carriedIn, 3650);
+  const off = c.creditChain(chainRows({ 1: { ownerCarryIn: 2000 } }))[1];
+  assert.deepEqual(off.mismatch, { entered: 2000, expected: 3650 }); near(off.carriedIn, 2000); near(off.applied, 3940); near(off.carriedOut, 0);
+  // Within ROUND_PHP + 2%: 3,650 x 2% = 73, so 3,700 passes and 3,740 does not.
+  assert.equal(c.creditChain(chainRows({ 1: { ownerCarryIn: 3700 } }))[1].mismatch, null);
+  assert.ok(c.creditChain(chainRows({ 1: { ownerCarryIn: 3740 } }))[1].mismatch);
+});
+test('creditChain: after a gap the owner can type the carry-in, which clears the unknown flag', () => {
+  const d = c.creditChain(chainRows({ 2: { ownerCarryIn: 1590 } }))[2];
+  near(d.carriedIn, 1590); assert.equal(d.carryUnknown, false); assert.equal(d.mismatch, null); near(d.applied, 3000); near(d.carriedOut, 1500);
+});
+test('creditChain edge: an unusable bill breaks the chain; the first bill is never flagged unknown', () => {
+  const rows = chainRows(); rows[1] = { ...rows[1], earned: NaN };
+  const r = c.creditChain([{ ...rows[0], end: '2026-04-01' }, rows[1], { ...rows[2], start: '2026-05-01' }]);
+  assert.equal(r[1].valid, false); assert.equal(r[2].carryUnknown, true); assert.equal(r[0].carryUnknown, false);
+  assert.equal(c.creditChain([{ ...rows[0], ownerCarryIn: 500 }])[0].mismatch, null);   // nothing earlier to compare with
 });
 test('loadShiftValue golden: 11 - 5 = 6', () => near(c.loadShiftValue({ rImport: 11, rExport: 5 }), 6));
 test('loadShiftValue edge: missing rate is an error', () => assert.ok(c.isError(c.loadShiftValue({ rImport: 11 }))));

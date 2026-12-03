@@ -30,9 +30,9 @@ const span = (b) => b.period ?? `${b.start} to ${b.end}`;
 // efficiency: null, or { baseline, latest, dropPoints, flagged } from calc.efficiencyDrop (fractions of 1)
 // degradation: null, or { annualLossPct, pairs, exceedsWarranty, warrantyPct } from calc.degradation
 // promise: null, or { kwhYear, impliedPr } (calc.impliedPr): the installer's promised yearly kWh (ticket #49)
-// creditLeftOut: pesos of export credit left out of savings by the variable-charges cap (calc.uncountedCredit), summed
+// creditBanked: pesos of export credit earned but not yet used on a bill (engine.creditBanked); included in payback.saved
 // Returns { items: [{ id, text }], requests: [text], uncertainty: [text], allClear: boolean, allGreen: boolean }.
-export function findings({ bills, payback, degradation = null, efficiency = null, creditLeftOut = 0, promise = null }) {
+export function findings({ bills, payback, degradation = null, efficiency = null, creditBanked = 0, promise = null }) {
   const items = [];
   const last = bills[bills.length - 1];
   const raised = [...bills].reverse().find((b) => b.redRaised);
@@ -73,9 +73,11 @@ export function findings({ bills, payback, degradation = null, efficiency = null
   }
   const behind = payback && payback.promised > 0 && payback.saved < payback.promised ? 1 - payback.saved / payback.promised : 0;
   const paybackRaised = behind > 0 && payback.days >= PAYBACK_MIN_DAYS;
-  // Pre-launch audit M-3 (Fred, 31 Oct 2026): credit above a bill's variable charges is not counted, because carry-over
-  // to later bills is not verified. Name it wherever the gap is shown, so the pace is not read as worse than it is.
-  const creditNote = creditLeftOut > 0 ? ` Export credit of ${peso(creditLeftOut)} above the bills' variable charges is left out of these savings, because whether it carries over to later bills is not confirmed, so the real pace may be closer.` : '';
+  // A1 (Fred, 3 Dec 2026): credit above a bill's variable charges is banked and taken off the next bill, so it counts in the
+  // savings. Say how much of the total it is, so the owner knows it is a bill credit and not yet used.
+  // Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7, credits "shall be banked,
+  // rolled-over and credited" to current and succeeding billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026).
+  const creditNote = creditBanked > 0 ? ` These savings include ${peso(creditBanked)} of banked export credit that has not been used on a bill yet. It is a bill credit, not cash.` : '';
   if (paybackRaised) {
     const gap = Math.round(behind * 100);
     items.push({ id: 'payback', text: `Savings so far are ${peso(payback.saved)} against ${peso(payback.promised)} at the promised payback pace (${gap}% behind).${creditNote} How was the promised payback worked out? Was the export credit assumed at the utility's generation charge or at the full retail rate? What rate increases were assumed?` });

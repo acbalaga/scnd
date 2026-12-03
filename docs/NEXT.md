@@ -333,3 +333,15 @@ Pre-flip check of the repo before switching `acbalaga/scnd` from private to publ
 - [ ] **Fred: after the flip.** Settings > Code security: turn on secret scanning and push protection (free on public repos). Settings > Actions > General: keep "Require approval for first-time contributors". Add a branch rule on `main` (P2-16).
 - [x] **Source link** in the footer credit line: "Source code (AGPL-3.0)" to github.com/acbalaga/scnd (Fred, 27 Nov 2026), with a test. Checked at 390 px: no overflow, no console errors. It 404s for visitors until the repo is public.
 - Left as is, already public on the live site: the name Alfred Balaga, contact@alfredbalaga.com, the Ko-fi link and the GCash QR (masked payee).
+
+## 23. Polish before re-share (Dec 2026)
+
+Handover from Fred, 3 Dec 2026, against `main` at `ff4d9a1` (195 tests). Goal: cut the friction for a first-time rooftop owner before SCND is re-shared on LinkedIn and Facebook. One item per commit, in this order: A1, A2, A3, B, C, D (D's guide page is built before B1 and C4 link to it, so those two links wait for it).
+
+- [x] **A1** Export credit carry-over (3 Dec 2026). `calc.creditChain` works bill by bill in date order: earned = X x export rate, carried in (typed by the owner, else the earlier bill's carried out when the two bills run on, else 0 with `carryUnknown`), applied = the smaller of available and the variable charges, carried out = the rest. `savings` is now `S x r_import + creditApplied`, so each peso of credit counts once. `engine.buildModel` runs the chain over the bills; `engine.creditBanked` is what the latest bill carries out. Banked credit shows on its own line on the Payback card, counts in "saved so far" and the pace (labelled), and `findings()` says so. New optional bill field "Credit carried from last bill (₱)" (`creditIn`, saved in files, older files load it blank) overrides the worked-out carry-in; a difference of more than `ROUND_PHP` + 2% shows "ask your utility". `billDecode` takes `creditIn`, and its step 4 now says the excess is banked. Removed: `uncountedCredit`, `creditLeftOut` and every "carry-over not verified" comment and string. Net-metering guide and method guide updated, with ERC Res. 15 and Meralco FAQ Q11 and Q12 in the sources. Golden test is the handover's three-bill table (carried out 3,650 and 1,590; bill 3 after a 20-day gap flagged unknown) plus the typed-in cases. Cap stays the owner's variable charges (the rule nets against the import energy subtotal); the method guide says so.
+- [ ] **A2** Export rate and credit read from the bill.
+- [ ] **A3** Reconciliation fixture from the generic bill.
+- [ ] **A4** Discounts and the new bill format (inside A3's and D's commits where it touches them).
+- [ ] **B1 to B5** UI and UX.
+- [ ] **C1 to C4** The expectation gap.
+- [ ] **D1 to D5** Generic bill tutorial.

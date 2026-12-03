@@ -45,7 +45,7 @@
   <p>On request, SCND fetches daily irradiation for the bill's own dates from two sources: Himawari satellite data through Open-Meteo, and NASA POWER. Each is compared with its own 2020 to 2025 baseline, so each source's absolute bias cancels, and the two indices are averaged. If they differ by more than 5 points, the weather call is labelled uncertain and the bill stays judged against a typical year. If one source covers under 80% of the days, the other is used alone and labelled inferred. A trusted call judges the bill on weather-adjusted PR. If the adjustment alone pushes PR above 0.90, the weather data is treated as suspect and not used.</p>
 
   <h2>Energy split, savings and payback</h2>
-  <p>Self-consumed solar S = G − X (generated minus exported), or G − X − C + D with a battery (charged, discharged). House load = imported + S. Savings = S × the bill's average buying rate (variable charges ÷ kWh bought) + export credit at the bill's generation charge. Export credit above the bill's variable charges is left out and named, because carry-over is not verified. Rates are always read from the owner's own bill. The payback question on the sheet waits for about a year of bills, because a wet-season start always reads behind.</p>
+  <p>Self-consumed solar S = G − X (generated minus exported), or G − X − C + D with a battery (charged, discharged). House load = imported + S. Savings = S × the bill's average buying rate (variable charges ÷ kWh bought) + export credit at the bill's generation charge. Export credit above the bill's variable charges is banked and carried to the next bill, as the ERC's 2025 net-metering rules provide, and any credit still banked at the end is shown on its own line. Rates are always read from the owner's own bill. The payback question on the sheet waits for about a year of bills, because a wet-season start always reads behind.</p>
 
   <h2>Degradation and battery</h2>
   <p>Year over year compares weather-adjusted PR for the same calendar month, once bills span 13 months with a weather check. Monthly noise is far larger than a year's degradation, so the sheet raises it only from six same-month pairs. For batteries, monthly discharged ÷ charged is an apparent round-trip efficiency. A drop is flagged when the latest two bills are both 5 or more points below the average of the first three. Grid charging is flagged when the battery took in more than the PV left after export. Curtailment is not modelled, because it needs daily state of charge.</p>
@@ -55,6 +55,8 @@
 
   <h2>Limits</h2>
   <p>SCND is a screening check from monthly totals. It does not diagnose specific faults, see string-level data, model shading or replace an inspection. Satellite sun data can be off by 5 to 10% for one place and month.</p>
+  <!-- Cap: ERC Resolution No. 15, Series of 2025 (read 3 Dec 2026), Sec. 18: credit is netted against the subtotal for import energy. SCND uses the owner's variable charges as a stand-in. -->
+  <p>SCND applies export credit only against the variable charges you enter. The ERC rule applies it against the bill's import energy subtotal, which is close but not always identical. If your bill's credit and SCND's differ by a few pesos, that is usually why.</p>
 
   <h2 id="installers">For installers</h2>
   <p>If a client doubts their system, send them the link. SCND gives both of you a neutral reading from the client's own bill and inverter app.</p>

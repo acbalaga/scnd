@@ -10,7 +10,8 @@ const MAX_BILLS = 60;
 // promisedKwhYear: the installer's promised yearly kWh, for the quote check (ticket #49). Older files without it load as blank.
 const SETUP_NUM = ['lat', 'lon', 'kWp', 'acKw', 'tilt', 'azimuth', 'cost', 'promisedYears', 'warrantyPct', 'batteryCost', 'promisedKwhYear'];
 const SETUP_BOOL = ['hybrid', 'netMetering'];
-const BILL_NUM = ['inverterKwh', 'importKwh', 'exportKwh', 'genRate', 'genAmount', 'varRate', 'varCharges', 'total', 'outageHours', 'chargeKwh', 'dischargeKwh', 'homeLoadKwh'];
+const BILL_NUM = ['inverterKwh', 'importKwh', 'exportKwh', 'genRate', 'genAmount', 'varRate', 'varCharges', 'total', 'outageHours', 'chargeKwh', 'dischargeKwh', 'homeLoadKwh', 'creditIn'];
+// creditIn: credit carried from the last bill, pesos (A1, 3 Dec 2026). Optional; older files have none and load it blank.
 const BILL_DATE = ['start', 'end'];
 
 const isBlank = (v) => v === '' || v === null || v === undefined;

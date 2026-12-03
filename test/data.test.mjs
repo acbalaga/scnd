@@ -89,3 +89,12 @@ test('keep edge: an out-of-range value in the kept copy is blanked, the rest is 
   const r = restoreKept(text);
   assert.equal(r.setup.tilt, ''); assert.equal(r.setup.kWp, 5); assert.equal(r.bills[0].exportKwh, ''); assert.equal(r.bills[0].inverterKwh, 500);
 });
+
+// A1 (3 Dec 2026): the carry-in field is optional. A save file from before it loads with it blank, and one with it round-trips.
+test('credit carried from the last bill round-trips, and an older file loads it blank', () => {
+  const withIn = parse(serialize(setup, [{ ...bills[0], creditIn: 3650 }], new Date('2026-12-03')));
+  assert.equal(withIn.bills[0].creditIn, 3650);
+  const old = JSON.parse(serialize(setup, bills)); delete old.bills[0].creditIn;
+  assert.equal(parse(JSON.stringify(old)).bills[0].creditIn, '');
+  assert.match(parse(JSON.stringify({ ...old, bills: [{ ...old.bills[0], creditIn: -5 }] })).error, /creditIn/);
+});

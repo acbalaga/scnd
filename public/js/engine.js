@@ -9,7 +9,7 @@ export const num = (v) => (v === '' || v === null || v === undefined ? NaN : Num
 // Bill number fields with the names the owner sees, for plain error messages.
 export const NUM_FIELDS = [['inverterKwh', 'solar produced'], ['chargeKwh', 'battery charged'], ['dischargeKwh', 'battery discharged'], ['homeLoadKwh', 'home load'],
   ['importKwh', 'bought from the grid'], ['exportKwh', 'sent to the grid'], ['genRate', 'generation charge'], ['genAmount', 'generation charge'], ['varRate', 'variable charges'], ['varCharges', 'variable charges'],
-  ['total', 'total amount due'], ['outageHours', 'outage hours']];
+  ['total', 'total amount due'], ['outageHours', 'outage hours'], ['creditIn', 'credit carried from the last bill']];
 
 // Oldest first. Bills without a start date are left out. Same comparator as before the move, so ties keep their order.
 export const byStart = (bills) => bills.filter((b) => b.start).sort((a, c) => (a.start < c.start ? -1 : 1));
@@ -33,6 +33,13 @@ export function weatherFor({ bill: b, out, weather: w, kWp }) {
   if (calc.isError(split)) return { missing: true };
   const prAdjusted = calc.performanceRatio({ eKwh: num(b.inverterKwh), kWp: num(kWp), hPoa: out.hPoa * call.wi });
   return { ...call, satWi: sat?.wi ?? null, nasaWi: nasa?.wi ?? null, validDays: (sat ?? nasa).validDays, days: (sat ?? nasa).days, split, prAdjusted: calc.isError(prAdjusted) ? null : prAdjusted };
+}
+
+// Puts a creditChain entry on a bill's result: the credit fields and savings = solar used x buying rate + credit applied.
+function setCredit(out, c) {
+  if (!c.valid) return;
+  out.credit = { earned: c.earned, carriedIn: c.carriedIn, applied: c.applied, carriedOut: c.carriedOut, carryUnknown: c.carryUnknown, mismatch: c.mismatch };
+  out.savings = calc.savings({ s: out.split.selfConsumed, rImport: out.rImport, creditApplied: c.applied });
 }
 
 // One result object per bill, or null until setup is done and the bill has both dates. Only fields the bill has enough
@@ -70,9 +77,11 @@ export function billResult({ setup: s, climate, ready, weather, bill: b, bills }
     const rExport = ch.genRate;
     if (!calc.isError(rImport) && Number.isFinite(rExport)) {
       out.rImport = rImport;
-      const creditCap = ch.varCharges;
-      out.savings = calc.savings({ s: out.split.selfConsumed, x, rImport, rExport, creditCap });
-      out.uncounted = calc.uncountedCredit({ x, rExport, creditCap });
+      // A1 (Fred, 3 Dec 2026): the credit applied to this bill depends on the bills before it (calc.creditChain). Worked out
+      // here as if this bill stood alone, so a bill added since the last refresh has an answer; buildModel redoes it in order.
+      out.useSavings = out.split.selfConsumed * rImport;
+      out.creditRow = { earned: x * rExport, cap: ch.varCharges, ownerCarryIn: num(b.creditIn) };
+      setCredit(out, calc.creditChain([{ start: b.start, end: b.end, ...out.creditRow }])[0]);
       out.shift = calc.loadShiftValue({ rImport, rExport });
     }
   }
@@ -118,6 +127,10 @@ export function buildModel({ setup, climate, ready, weather, bills }) {
   for (const b of bills) results.set(b.id, billResult({ setup, climate, ready, weather, bill: b, bills }));
   const band = (b) => results.get(b.id)?.band ?? null;
   const ordered = byStart(bills), red = new Set();
+  // Export credit rolls over from bill to bill (A1), so each bill's savings is settled in date order.
+  const chained = ordered.filter((b) => results.get(b.id) && !results.get(b.id).flags.includes('before_commissioning'));
+  const chain = calc.creditChain(chained.map((b) => ({ start: b.start, end: b.end, ...(results.get(b.id).creditRow ?? {}) })));
+  chained.forEach((b, k) => { const r = results.get(b.id); if (r.creditRow) setCredit(r, chain[k]); });
   for (let k = 1; k < ordered.length; k++) {
     if (calc.isConsecutive(ordered[k - 1], ordered[k]) && calc.redFlag([band(ordered[k - 1]), band(ordered[k])])) red.add(ordered[k].id);
   }
@@ -138,12 +151,17 @@ export function cumulativeSavings(bills, resultOf) {
   if (!rows.length) return [];
   const t0 = Date.parse(rows[0].b.start);
   let sum = 0;
-  return rows.map(({ b, r }) => { sum += r.savings; return { day: (Date.parse(b.end) - t0) / 86400000, saved: sum, date: b.end }; });
+  const pts = rows.map(({ b, r }) => { sum += r.savings; return { day: (Date.parse(b.end) - t0) / 86400000, saved: sum, date: b.end }; });
+  // Banked credit is earned but not used on a bill yet: it counts in the total so far (A1). Bills with savings, in date order.
+  pts[pts.length - 1].saved += creditBanked(bills, resultOf);
+  return pts;
 }
 
-// Export credit left out of savings by the variable-charges cap, summed over bills with savings (audit M-3).
-export function creditLeftOut(bills, resultOf) {
-  return bills.reduce((t, b) => { const r = resultOf(b); return t + (r && r.savings !== null && r.uncounted > 0 ? r.uncounted : 0); }, 0);
+// Export credit earned but not yet used: what the latest bill with savings carries out to the next one (A1). A bill credit,
+// not cash (ERC Res. 15, s. 2025). 0 when there is none.
+export function creditBanked(bills, resultOf) {
+  const last = [...byStart(bills)].reverse().find((b) => resultOf(b)?.credit);
+  return last ? Math.max(resultOf(last).credit.carriedOut, 0) : 0;
 }
 
 // Promised pace: cost spread evenly over the promised years, per day. null without both.
@@ -160,13 +178,14 @@ export function paybackStats({ setup, cumulative, bills, resultOf, minDays }) {
   const last = c[c.length - 1], cost = num(setup.cost), yrs = num(setup.promisedYears);
   const okNum = (v) => (calc.isError(v) ? null : v);
   const promised = cost > 0 && yrs > 0 ? okNum(calc.promisedSavings({ cost, years: yrs, days: last.day })) : null;
+  const banked = creditBanked(bills, resultOf);
   const years = cost > 0 ? okNum(calc.paybackYearsAtPace({ cost, saved: last.saved, days: last.day })) : null;
   // Before about a year of bills the pace leans on whichever season the bills cover (the sheet waits a year too).
   const early = last.day < minDays;
   const months = bills.map(resultOf).filter((r) => r?.savings != null).map((r) => r.midMonth);
   const dry = months.filter(calc.isDrySeason).length;
   const season = dry === 0 ? 'wet' : dry === months.length ? 'dry' : 'mixed';
-  return { saved: last.saved, days: last.day, promised, gapPct: promised ? (last.saved / promised - 1) * 100 : null, years, promisedYears: yrs > 0 ? yrs : null, cost: cost > 0 ? cost : null, early, season };
+  return { saved: last.saved, days: last.day, promised, gapPct: promised ? (last.saved / promised - 1) * 100 : null, years, banked, promisedYears: yrs > 0 ? yrs : null, cost: cost > 0 ? cost : null, early, season };
 }
 
 // F8: same-month weather-adjusted PR, one year apart, paired by the month and year of each bill's midpoint.

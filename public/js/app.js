@@ -51,7 +51,8 @@ const FLAG_TEXT = {
 
 const DECODE_FLAG_TEXT = {
   gen_above_buy: "The generation charge you entered is higher than your average import price. Check that 'Variable charges' is the subtotal before the export credit.",
-  credit_exceeds_variable: 'The export credit is larger than the variable charges. Ask the utility whether the extra credit carries over on your bill. SCND does not model it.',
+  // Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7, credits "shall be banked, rolled-over and credited" to current and succeeding billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026).
+  credit_exceeds_variable: 'The export credit is larger than the variable charges. The extra is banked and taken off your next bill. Check that your next bill shows it brought forward.',
   total_below_charges: 'Your total is lower than the sums here give. There may be a discount or a carried-over credit, or a number may be wrong. Recheck the bill.',
 };
 
@@ -87,7 +88,7 @@ let nextId = 1;
 // outside Alpine's reactive state on purpose, so filling it never triggers a re-render. It is built from `raw`, the
 // plain object Alpine wraps (see Alpine.data below): Alpine.raw() cannot reach it, because methods run with `this` set to
 // a merged scope proxy rather than the reactive object.
-const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', open: true });
+const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', open: true });
 
 document.addEventListener('alpine:init', () => {
   document.getElementById('boot')?.remove();   // the "Loading" fallback in index.html (audit M-11); only a failed start leaves it showing
@@ -323,7 +324,7 @@ document.addEventListener('alpine:init', () => {
       const cum = this.cumulative, perDay = this.promisedPerDay;
       const payback = perDay && cum.length ? { saved: cum[cum.length - 1].saved, promised: perDay * cum[cum.length - 1].day, days: cum[cum.length - 1].day } : null;
       const f = findings({
-        payback, creditLeftOut: this.creditLeftOut, promise: this.quote?.impliedPr != null ? { kwhYear: this.quote.promised, impliedPr: this.quote.impliedPr } : null, degradation: this.degradationResult, efficiency: this.efficiencyTrend,
+        payback, creditBanked: this.creditBanked, promise: this.quote?.impliedPr != null ? { kwhYear: this.quote.promised, impliedPr: this.quote.impliedPr } : null, degradation: this.degradationResult, efficiency: this.efficiencyTrend,
         bills: rows.map(({ b, r }) => ({
           start: b.start, end: b.end, period: this.fmtRange(b.start, b.end), pr: r.pr, band: r.band, basis: r.basis, redRaised: this.redRaised(b), actualKwh: num(b.inverterKwh),
           expectedKwh: r.expectedKwh, weather: r.weather, flags: r.flags, savings: r.savings, hybridFlags: r.hybrid?.flags ?? [],
@@ -685,7 +686,14 @@ document.addEventListener('alpine:init', () => {
     listAnd: (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]),
     decode(b) {
       const v = { importKwh: num(b.importKwh), exportKwh: num(b.exportKwh), ...this.charges(b), total: num(b.total) };
-      return Object.values(v).every(Number.isFinite) ? calc.billDecode(v) : null;
+      // Credit brought in from the last bill is taken off first, whether the owner typed it or SCND worked it out (A1).
+      return Object.values(v).every(Number.isFinite) ? calc.billDecode({ ...v, creditIn: this.result(b)?.credit?.carriedIn ?? 0 }) : null;
+    },
+    // Step 3 of the decoder: variable charges, less this bill's export credit and any credit carried in (A1).
+    afterCreditText(b) {
+      const d = this.decode(b); if (!d) return '';
+      const inn = d.creditIn > 0 ? ' minus ₱' + this.fmt(d.creditIn, 2) + ' carried in' : '';
+      return '₱' + this.fmt(this.charges(b).varCharges, 2) + ' minus ₱' + this.fmt(d.exportCredit, 2) + inn + ' is ₱' + this.fmt(d.afterCredit, 2) + '.';
     },
     decodeFlagText: (f) => DECODE_FLAG_TEXT[f],
     weatherInferredText: (w) => w.source === 'nasa'
@@ -739,9 +747,9 @@ document.addEventListener('alpine:init', () => {
     // Points on the savings curve, oldest bill first. day = days since the first reading date.
     get cumulative() { return this.memo('cumulative', () => this.computeCumulative()); },
     computeCumulative() { return engine.cumulativeSavings(this.bills, (b) => this.result(b)); },
-    // Export credit left out of savings by the variable-charges cap, summed over bills with savings (audit M-3).
-    get creditLeftOut() { return this.memo('creditLeftOut', () => this.computeCreditLeftOut()); },
-    computeCreditLeftOut() { return engine.creditLeftOut(this.bills, (b) => this.result(b)); },
+    // Export credit earned but not yet used on a bill: banked for the next one (A1, Fred, 3 Dec 2026).
+    get creditBanked() { return this.memo('creditBanked', () => this.computeCreditBanked()); },
+    computeCreditBanked() { return engine.creditBanked(this.bills, (b) => this.result(b)); },
     // The savings curve and the chart's date axis start on the same bill: the first one with savings (ticket #44; the
     // axis used to start on the first bill with a date, so a bill without bill numbers shifted every date label).
     get startDate() { return this.memo('startDate', () => this.computeStartDate()); },

@@ -336,6 +336,10 @@
                   <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought.</p></details></div>
 
                 <label class="wide">Total amount due (₱, optional)<input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
+                <!-- A1 (Fred, 3 Dec 2026): optional, overrides the carry-in SCND works out from the earlier bills. -->
+                <label class="wide">Credit carried from last bill (₱, optional)
+                  <span class="hint">If your bill shows a credit brought forward from last month, type it here.</span>
+                  <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditIn"></label>
               </div>
             </fieldset>
           </details>
@@ -424,7 +428,18 @@
                   <dt>Saved this bill</dt><dd x-text="'₱' + fmt(result(b).savings, 0)"></dd>
                   <dt>Moving 1 kWh from night to noon is worth</dt><dd x-text="'₱' + fmt(result(b).shift, 2)"></dd>
                 </dl></template>
-                <p class="help" x-show="result(b).uncounted > 0" x-text="'Export credit is counted only up to your variable charges, because that is all it can take off this bill. The other ₱' + fmt(result(b).uncounted, 0) + ' is not counted here. Ask your utility whether it carries over.'"></p></div>
+<!-- Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7,
+                     credits "shall be banked, rolled-over and credited" to current and succeeding billing periods.
+                     Meralco net-metering FAQ Q12 (read 3 Dec 2026). -->
+                <template x-if="result(b).credit">
+                  <div>
+                    <p class="help" x-show="result(b).credit.carriedIn > 0" x-text="'Includes ₱' + fmt(result(b).credit.carriedIn, 0) + ' of credit carried in from your last bill.'"></p>
+                    <p class="help" x-show="result(b).credit.carriedOut > 0" x-text="'Your export credit this period was more than this bill\'s energy charges. The extra ₱' + fmt(result(b).credit.carriedOut, 0) + ' is banked and taken off your next bill. Under ERC rules, net-metering credits roll over from bill to bill. They are bill credits, not cash.'"></p>
+                    <p class="help" x-show="result(b).credit.carryUnknown">SCND does not have the bill before this one, so it cannot tell what credit was carried in. If this bill shows a credit brought forward, type it in.</p>
+                    <p class="help" x-show="result(b).credit.mismatch" x-text="result(b).credit.mismatch ? 'Your bill shows ₱' + fmt(result(b).credit.mismatch.entered, 0) + ' carried in. From your earlier bills SCND expected ₱' + fmt(result(b).credit.mismatch.expected, 0) + '. Ask your utility how it was applied.' : ''"></p>
+                  </div>
+                </template>
+                </div>
               </details>
 
               <!-- Battery (F9) -->
@@ -457,9 +472,9 @@
                     <li><strong>Exported.</strong> You exported <b x-text="fmt(num(b.exportKwh), 0) + ' kWh'"></b>. The credit is paid at the generation charge only (<b x-text="'₱' + fmt(charges(b).genRate, 2)"></b> per kWh), not at the full price you pay for imports. Your export credit is <b x-text="'₱' + fmt(decode(b).exportCredit, 2)"></b>.
                       <span x-show="decode(b).exportGap > 0"> Solar you use at home saves more (<b x-text="'₱' + fmt(decode(b).rImport, 2)"></b> per kWh) than solar you export (<b x-text="'₱' + fmt(charges(b).genRate, 2)"></b> per kWh).</span></li>
                     <!-- Steps 3 and 4 say what these numbers show: credit above the charges, a total below them, or nothing left for fixed charges. -->
-                    <li x-show="!decode(b).excess"><strong>After the credit.</strong> <span x-text="'₱' + fmt(charges(b).varCharges, 2) + ' minus ₱' + fmt(decode(b).exportCredit, 2) + ' is ₱' + fmt(decode(b).afterCredit, 2) + '.'"></span>
+                    <li x-show="!decode(b).excess"><strong>After the credit.</strong> <span x-text="afterCreditText(b)"></span>
                       <span x-show="decode(b).coverage !== null"> The credit covers <b x-text="fmt(min(decode(b).coverage, 1) * 100, 0) + '%'"></b> of the variable charges.</span></li>
-                    <li x-show="decode(b).excess > 0"><strong>After the credit.</strong> The credit (<b x-text="'₱' + fmt(decode(b).exportCredit, 2)"></b>) is larger than the variable charges (<b x-text="'₱' + fmt(charges(b).varCharges, 2)"></b>), so nothing is left here: <b>₱0.00</b>. SCND does not model the extra <b x-text="'₱' + fmt(decode(b).excess, 2)"></b>. See the note below.</li>
+                    <li x-show="decode(b).excess > 0"><strong>After the credit.</strong> <span x-text="decode(b).creditIn > 0 ? 'The credit (₱' + fmt(decode(b).exportCredit, 2) + ' plus ₱' + fmt(decode(b).creditIn, 2) + ' carried in)' : 'The credit (₱' + fmt(decode(b).exportCredit, 2) + ')'"></span> is larger than the variable charges (<b x-text="'₱' + fmt(charges(b).varCharges, 2)"></b>), so nothing is left here: <b>₱0.00</b>. The extra <b x-text="'₱' + fmt(decode(b).excess, 2)"></b> is banked and taken off your next bill.</li>
                     <li x-show="!decode(b).flags.includes('total_below_charges') && !decode(b).noFixed"><strong>Why the bill is not zero.</strong> The remaining <b x-text="'₱' + fmt(decode(b).other, 2)"></b> is fixed charges (such as metering and supply) and other charges outside the variable charges. Exporting more does not lower them. The credit only offsets variable charges, so the bill never reaches zero.</li>
                     <li x-show="decode(b).flags.includes('total_below_charges')"><strong>The total does not match.</strong> Your total is <b x-text="'₱' + fmt(-decode(b).other, 2)"></b> below the <b x-text="'₱' + fmt(decode(b).afterCredit, 2)"></b> left after the credit. Fixed charges cannot explain that, so recheck the numbers. See the note below.</li>
                     <li x-show="decode(b).noFixed"><strong>Nothing left for fixed charges.</strong> With the numbers you entered, the amount left after the credit equals the total. Bills usually carry fixed charges (such as metering and supply), so they may already be inside the variable charges you entered. If so, the price per kWh shown here reads slightly higher than the real one.</li>
@@ -542,8 +557,10 @@
             </table>
           </details>
           <p class="help" x-text="paybackText"></p>
-          <!-- Pre-launch audit M-3 (Fred, 31 Oct 2026): credit above the variable charges is not counted, carry-over unverified. -->
-          <p class="help" x-show="creditLeftOut > 0" x-text="'Leaves out ₱' + fmt(creditLeftOut, 0) + ' of export credit that was more than your bills\' variable charges. If your utility carries it over to later bills, your real pace is closer to the promise. Ask them how it is applied.'"></p>
+          <!-- A1 (Fred, 3 Dec 2026). Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7, credits "shall be banked,
+               rolled-over and credited" to current and succeeding billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026). -->
+          <p x-show="creditBanked > 0"><b>Banked credit, not yet used:</b> <span x-text="'₱' + fmt(creditBanked, 0)"></span></p>
+          <p class="help" x-show="creditBanked > 0" x-text="'Includes ₱' + fmt(creditBanked, 0) + ' of banked credit that has not been used on a bill yet.'"></p>
         </section>
       </template>
 
