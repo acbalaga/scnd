@@ -314,7 +314,7 @@
                 <template x-if="b.chargeUnit !== 'rate'">
                   <div class="wide grid">
                     <label>Generation charge (₱)
-                      <span class="hint">The peso amount on the "Generation" line, before the export credit.</span>
+                      <span class="hint">The peso amount on the "Generation" line, before the export credit. SCND divides it by the kWh you bought to get the export credit rate, unless your bill prints the credit below.</span>
                       <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.genAmount" :placeholder="genHint(b, i)"></label>
                     <label>Variable charges (₱)
                       <span class="hint">Bill lines that grow with kWh, before the export credit.</span>
@@ -323,16 +323,21 @@
                 </template>
                 <template x-if="b.chargeUnit === 'rate'">
                   <div class="wide grid">
-                    <label>Generation charge (₱ per kWh)
-                      <span class="hint">The rate on the "Generation" line. Exports are credited at this rate.</span>
+                    <!-- A2 (Fred, 3 Dec 2026): Meralco credits exports at the monthly blended generation cost and prints the export credit rate
+                         on its net-metering bill (Meralco net-metering FAQ Q11, read 3 Dec 2026). The key stays genRate, so save files are unchanged. -->
+                    <label>Export credit rate (₱ per kWh)
+                      <span class="hint">Your bill may print this on the net-metering lines. If it does not, use the generation charge per kWh. Most bills use the same figure.</span>
                       <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.genRate" :placeholder="genHint(b, i)"></label>
                     <label>Variable charges (₱ per kWh)
                       <span class="hint">The per kWh rates of the lines that grow with kWh, added up.</span>
                       <input type="number" min="0" inputmode="decimal" step="0.0001" x-model.number="b.varRate" :placeholder="varHint(b, i)"></label>
                   </div>
                 </template>
+                <label class="wide">Export credit on your bill (₱, optional)
+                  <span class="hint">The credit line on the net-metering part of your bill, as a positive amount. If you type it, SCND uses it instead of kWh sent times the rate.</span>
+                  <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.creditBill"></label>
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
-                  <p class="help">Export credit is what the utility pays you for each kWh you send to the grid, at the generation charge. Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
+                  <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
                   <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought.</p></details></div>
 
                 <label class="wide">Total amount due (₱, optional)<input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
@@ -435,6 +440,7 @@
                   <div>
                     <p class="help" x-show="result(b).credit.carriedIn > 0" x-text="'Includes ₱' + fmt(result(b).credit.carriedIn, 0) + ' of credit carried in from your last bill.'"></p>
                     <p class="help" x-show="result(b).credit.carriedOut > 0" x-text="'Your export credit this period was more than this bill\'s energy charges. The extra ₱' + fmt(result(b).credit.carriedOut, 0) + ' is banked and taken off your next bill. Under ERC rules, net-metering credits roll over from bill to bill. They are bill credits, not cash.'"></p>
+                    <p class="help" x-show="result(b).creditMismatch" x-text="result(b).creditMismatch ? 'Your bill credited ₱' + fmt(result(b).creditMismatch.printed, 0) + '. At ₱' + fmt(result(b).creditMismatch.rate, 2) + ' per kWh on ' + fmt(result(b).creditMismatch.x, 0) + ' kWh it would be ₱' + fmt(result(b).creditMismatch.worked, 0) + '. Ask your utility which rate it used.' : ''"></p>
                     <p class="help" x-show="result(b).credit.carryUnknown">SCND does not have the bill before this one, so it cannot tell what credit was carried in. If this bill shows a credit brought forward, type it in.</p>
                     <p class="help" x-show="result(b).credit.mismatch" x-text="result(b).credit.mismatch ? 'Your bill shows ₱' + fmt(result(b).credit.mismatch.entered, 0) + ' carried in. From your earlier bills SCND expected ₱' + fmt(result(b).credit.mismatch.expected, 0) + '. Ask your utility how it was applied.' : ''"></p>
                   </div>

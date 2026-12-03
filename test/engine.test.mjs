@@ -135,6 +135,15 @@ test('engine edge (A1): a bill with no credit data on its own has no credit and 
   assert.ok(m.savings > 0); assert.equal(m.credit.carryUnknown, false);
 });
 
+test('engine golden (A2): the credit the bill printed is used as earned; a mismatch is reported; blank is today\'s behaviour', () => {
+  const same = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: 4850 }), ms = run([same]).results.get(same.id);
+  assert.equal(ms.creditMismatch, null); near(ms.credit.earned, 4850);
+  const off = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: -4400 }), mo = run([off]).results.get(off.id);   // a minus sign is read as the amount
+  assert.deepEqual(mo.creditMismatch, { printed: 4400, worked: 4850, rate: 9.7, x: 500 }); near(mo.credit.earned, 4400); near(mo.credit.carriedOut, 3200);
+  const blank = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: '' }), mb = run([blank]).results.get(blank.id);
+  assert.equal(mb.creditMismatch, null); near(mb.credit.earned, 4850); assert.deepEqual(mb.errors, []);
+});
+
 test('engine golden: battery total and efficiency trend are hybrid only', () => {
   const hs = { ...setup, hybrid: true, batteryCost: 200000 };
   const bills = ['01', '02', '03', '04', '05'].map((mm, k) => bill(`2026-${mm}-01`, `2026-${String(k + 2).padStart(2, '0')}-01`, 0.8, { s: hs, chargeKwh: 100, dischargeKwh: [92, 92, 92, 85, 85][k] }));

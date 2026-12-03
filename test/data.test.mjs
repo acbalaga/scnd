@@ -98,3 +98,9 @@ test('credit carried from the last bill round-trips, and an older file loads it 
   assert.equal(parse(JSON.stringify(old)).bills[0].creditIn, '');
   assert.match(parse(JSON.stringify({ ...old, bills: [{ ...old.bills[0], creditIn: -5 }] })).error, /creditIn/);
 });
+test('export credit on the bill (A2) round-trips, a minus sign is kept as the amount, and an older file loads it blank', () => {
+  assert.equal(parse(serialize(setup, [{ ...bills[0], creditBill: 4850 }])).bills[0].creditBill, 4850);
+  assert.equal(parse(serialize(setup, [{ ...bills[0], creditBill: -4850 }])).bills[0].creditBill, 4850);
+  const old = JSON.parse(serialize(setup, bills)); delete old.bills[0].creditBill;
+  assert.equal(parse(JSON.stringify(old)).bills[0].creditBill, '');
+});

@@ -373,6 +373,21 @@ export function creditChain(rows) {
   return out;
 }
 
+// Export credit for one bill (A2, Fred, 3 Dec 2026). The bill may print the credit as its own negative line. When the owner
+// types it, that amount is the credit (the utility's own figure); otherwise it is X x the export credit rate.
+// Meralco says exports earn the monthly blended generation cost (net-metering FAQ Q11, read 3 Dec 2026) and prints an
+// export credit rate on its net-metering bill, so the printed figure can differ from X x the generation charge.
+// printed: the credit as a positive peso amount, or NaN when the owner did not enter it.
+// Returns { earned, worked, mismatch }: mismatch is { printed, worked, rate, x } when the printed amount differs from
+// X x rate by more than ROUND_PHP + CREDIT_MISMATCH_PCT, else null.
+export function exportCredit({ x, rExport, printed }) {
+  if (![x, rExport].every(Number.isFinite) || x < 0 || rExport < 0) return err('bad_input', 'Need kWh sent and an export credit rate as numbers >= 0.');
+  const worked = x * rExport;
+  if (!Number.isFinite(printed) || printed < 0) return { earned: worked, worked, mismatch: null };
+  const mismatch = Math.abs(printed - worked) > ROUND_PHP + CREDIT_MISMATCH_PCT * worked ? { printed, worked, rate: rExport, x } : null;
+  return { earned: printed, worked, mismatch };
+}
+
 // ---------- F2: bill decoder ----------
 
 // Walks one net-metered bill from the user's own numbers. Returns the amounts the UI narrates:
@@ -392,14 +407,15 @@ export function creditChain(rows) {
 // A credit larger than the variable charges is banked and taken off the next bill (ERC Res. 15, s. 2025, see creditChain).
 // creditIn: credit carried in from the last bill, pesos (0 when none). It is taken off with this bill's own export credit.
 export const ROUND_PHP = 0.5;
-export function billDecode({ importKwh, exportKwh, genRate, varCharges, total, creditIn = 0 }) {
+export function billDecode({ importKwh, exportKwh, genRate, varCharges, total, creditIn = 0, creditPrinted = NaN }) {
   if (![importKwh, exportKwh, genRate, varCharges, total].every(Number.isFinite) || [importKwh, exportKwh, genRate, varCharges, total].some((v) => v < 0)) {
     return err('bad_input', 'Need import kWh, export kWh, generation charge, variable charges and total as numbers >= 0.');
   }
   if (!Number.isFinite(creditIn) || creditIn < 0) return err('bad_input', 'Credit carried in must be a number >= 0.');
   if (importKwh <= 0) return err('bad_input', 'Imported kWh must be above zero to work out your buying rate.');
   const rImport = varCharges / importKwh;
-  const exportCredit = exportKwh * genRate;
+  // The credit the bill printed, when the owner typed it, is the one that was applied (A2).
+  const exportCredit = Number.isFinite(creditPrinted) && creditPrinted >= 0 ? creditPrinted : exportKwh * genRate;
   const raw = varCharges - exportCredit - creditIn;
   const afterCredit = Math.max(raw, 0);
   const other = total - afterCredit;

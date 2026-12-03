@@ -253,6 +253,30 @@ test('creditChain edge: an unusable bill breaks the chain; the first bill is nev
   assert.equal(r[1].valid, false); assert.equal(r[2].carryUnknown, true); assert.equal(r[0].carryUnknown, false);
   assert.equal(c.creditChain([{ ...rows[0], ownerCarryIn: 500 }])[0].mismatch, null);   // nothing earlier to compare with
 });
+// ---- exportCredit (A2, 3 Dec 2026) ----
+test('exportCredit golden: a printed credit that matches X x rate raises nothing and is the credit used', () => {
+  const r = c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 });
+  near(r.earned, 4850); near(r.worked, 4850); assert.equal(r.mismatch, null);
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850.3 }).mismatch, null);   // inside ROUND_PHP
+});
+test('exportCredit edge: a printed credit that differs by more than ROUND_PHP + 2% is reported and still used', () => {
+  const r = c.exportCredit({ x: 500, rExport: 9.7, printed: 4400 });
+  near(r.earned, 4400); assert.deepEqual(r.mismatch, { printed: 4400, worked: 4850, rate: 9.7, x: 500 });
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 - 97 }).mismatch, null);   // 2% of 4,850 is 97
+  assert.ok(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 - 98 }).mismatch);
+});
+test('exportCredit edge: nothing printed is today\'s X x rate; bad input is an error', () => {
+  near(c.exportCredit({ x: 500, rExport: 9.7, printed: NaN }).earned, 4850);
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: NaN }).mismatch, null);
+  assert.ok(c.isError(c.exportCredit({ x: -1, rExport: 9.7, printed: NaN })));
+});
+test('billDecode (A2): the credit the bill printed is the one taken off, and carried-in credit comes off first', () => {
+  const d = c.billDecode({ importKwh: 300, exportKwh: 220, genRate: 9.7, varCharges: 3600, total: 2000, creditPrinted: 2000 });
+  near(d.exportCredit, 2000); near(d.afterCredit, 1600);
+  const e = c.billDecode({ importKwh: 300, exportKwh: 200, genRate: 9.7, varCharges: 4000, total: 400, creditIn: 3650 });
+  near(e.afterCredit, 0); near(e.excess, 1590); assert.ok(e.flags.includes('credit_exceeds_variable'));
+});
+
 test('loadShiftValue golden: 11 - 5 = 6', () => near(c.loadShiftValue({ rImport: 11, rExport: 5 }), 6));
 test('loadShiftValue edge: missing rate is an error', () => assert.ok(c.isError(c.loadShiftValue({ rImport: 11 }))));
 

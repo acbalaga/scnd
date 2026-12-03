@@ -9,7 +9,7 @@ export const num = (v) => (v === '' || v === null || v === undefined ? NaN : Num
 // Bill number fields with the names the owner sees, for plain error messages.
 export const NUM_FIELDS = [['inverterKwh', 'solar produced'], ['chargeKwh', 'battery charged'], ['dischargeKwh', 'battery discharged'], ['homeLoadKwh', 'home load'],
   ['importKwh', 'bought from the grid'], ['exportKwh', 'sent to the grid'], ['genRate', 'generation charge'], ['genAmount', 'generation charge'], ['varRate', 'variable charges'], ['varCharges', 'variable charges'],
-  ['total', 'total amount due'], ['outageHours', 'outage hours'], ['creditIn', 'credit carried from the last bill']];
+  ['total', 'total amount due'], ['outageHours', 'outage hours'], ['creditIn', 'credit carried from the last bill'], ['creditBill', 'export credit on your bill']];
 
 // Oldest first. Bills without a start date are left out. Same comparator as before the move, so ties keep their order.
 export const byStart = (bills) => bills.filter((b) => b.start).sort((a, c) => (a.start < c.start ? -1 : 1));
@@ -51,7 +51,8 @@ export function billResult({ setup: s, climate, ready, weather, bill: b, bills }
   // Switch-on is a month, so only a period that ends before that month starts is certainly wrong (a bill spanning it is normal).
   // No PR, savings or payback for it: numbers from before the system existed would only mislead.
   if (/^\d{4}-\d{2}$/.test(s.commissioned || '') && b.end.slice(0, 7) < s.commissioned) { out.flags.push('before_commissioning'); return out; }
-  const negative = NUM_FIELDS.filter(([k]) => num(b[k]) < 0).map(([, label]) => label);
+  // The export credit is a negative line on the bill, so a minus sign there is read as the amount (A2).
+  const negative = NUM_FIELDS.filter(([k]) => k !== 'creditBill' && num(b[k]) < 0).map(([, label]) => label);
   if (negative.length) { errors.push(`These cannot be below zero: ${negative.join(', ')}. Check the minus sign.`); return out; }
   const p = calc.poaPeriod({ ghi: climate.ghi, dif: climate.dif, tilt: num(s.tilt), azimuth: num(s.azimuth), lat: s.lat, start: b.start, end: b.end });
   if (calc.isError(p)) { errors.push(p.message); return out; }
@@ -80,7 +81,9 @@ export function billResult({ setup: s, climate, ready, weather, bill: b, bills }
       // A1 (Fred, 3 Dec 2026): the credit applied to this bill depends on the bills before it (calc.creditChain). Worked out
       // here as if this bill stood alone, so a bill added since the last refresh has an answer; buildModel redoes it in order.
       out.useSavings = out.split.selfConsumed * rImport;
-      out.creditRow = { earned: x * rExport, cap: ch.varCharges, ownerCarryIn: num(b.creditIn) };
+      const ec = calc.exportCredit({ x, rExport, printed: Math.abs(num(b.creditBill)) });
+      out.creditMismatch = ec.mismatch ?? null;
+      out.creditRow = { earned: ec.earned, cap: ch.varCharges, ownerCarryIn: num(b.creditIn) };
       setCredit(out, calc.creditChain([{ start: b.start, end: b.end, ...out.creditRow }])[0]);
       out.shift = calc.loadShiftValue({ rImport, rExport });
     }

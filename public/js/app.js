@@ -88,7 +88,7 @@ let nextId = 1;
 // outside Alpine's reactive state on purpose, so filling it never triggers a re-render. It is built from `raw`, the
 // plain object Alpine wraps (see Alpine.data below): Alpine.raw() cannot reach it, because methods run with `this` set to
 // a merged scope proxy rather than the reactive object.
-const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', open: true });
+const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', creditBill: '', open: true });
 
 document.addEventListener('alpine:init', () => {
   document.getElementById('boot')?.remove();   // the "Loading" fallback in index.html (audit M-11); only a failed start leaves it showing
@@ -459,7 +459,7 @@ document.addEventListener('alpine:init', () => {
     needsSavings(b) {
       const r = this.result(b); if (!r || r.pr === null || r.savings !== null) return [];
       const fields = [['importKwh', 'bought from the grid'], ['exportKwh', 'sent to the grid'],
-        ...(b.chargeUnit === 'rate' ? [['genRate', 'generation charge'], ['varRate', 'variable charges']] : [['genAmount', 'generation charge'], ['varCharges', 'variable charges']]),
+        ...(b.chargeUnit === 'rate' ? [['genRate', 'export credit rate'], ['varRate', 'variable charges']] : [['genAmount', 'generation charge'], ['varCharges', 'variable charges']]),
         ...(this.s.hybrid ? [['chargeKwh', 'battery charged'], ['dischargeKwh', 'battery discharged']] : [])];
       return fields.filter(([k]) => !Number.isFinite(num(b[k]))).map(([, label]) => label);
     },
@@ -687,7 +687,7 @@ document.addEventListener('alpine:init', () => {
     decode(b) {
       const v = { importKwh: num(b.importKwh), exportKwh: num(b.exportKwh), ...this.charges(b), total: num(b.total) };
       // Credit brought in from the last bill is taken off first, whether the owner typed it or SCND worked it out (A1).
-      return Object.values(v).every(Number.isFinite) ? calc.billDecode({ ...v, creditIn: this.result(b)?.credit?.carriedIn ?? 0 }) : null;
+      return Object.values(v).every(Number.isFinite) ? calc.billDecode({ ...v, creditIn: this.result(b)?.credit?.carriedIn ?? 0, creditPrinted: Math.abs(num(b.creditBill)) }) : null;
     },
     // Step 3 of the decoder: variable charges, less this bill's export credit and any credit carried in (A1).
     afterCreditText(b) {
