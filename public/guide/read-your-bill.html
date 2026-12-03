@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How to read your net-metered electric bill | SCND</title>
+<meta name="description" content="A sample net-metered electric bill, line by line: the meter readings, the charges that grow with kWh, the ones that do not, the export credit, and which number goes where in SCND.">
+<link rel="canonical" href="https://myscnd.app/guide/read-your-bill">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SCND">
+<meta property="og:url" content="https://myscnd.app/guide/read-your-bill">
+<meta property="og:title" content="How to read your net-metered electric bill">
+<meta property="og:description" content="A sample net-metered electric bill, line by line: the meter readings, the charges that grow with kWh, the ones that do not, the export credit, and which number goes where in SCND.">
+<meta property="og:image" content="https://myscnd.app/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SCND logo and the line: Is your solar doing its job?">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F3F6FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1424" media="(prefers-color-scheme: dark)">
+<script>try{var t=localStorage.getItem("scnd-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<!-- Guide page: plain HTML, no script beyond the shared theme line (same bytes as index.html, so the CSP hash covers it). -->
+<!-- The illustration is drawn from test/fixtures-generic-bill.json (made-up numbers that add up). test/generic-bill.test.mjs checks that every figure here is in that file and the file adds up. -->
+<main class="guide">
+  <header class="top"><a class="brand" href="/"><img src="/icons/logo.svg" width="84" height="38" alt="SCND home"></a><a class="guide-cta" href="/">Check my system</a></header>
+  <article class="card">
+  <h1>How to read your net-metered electric bill</h1>
+  <p class="lede">A net-metered bill has more lines than an ordinary one, and no two utilities print them the same way. This guide walks one made-up bill, line by line, and says which number goes where in SCND. It works for private utilities and co-ops alike.</p>
+
+  <figure class="bill">
+    <svg viewBox="0 0 420 553" role="img" aria-label="A sample net-metered electric bill with made-up numbers. Billing period 1 Sep 2026 to 1 Oct 2026. Import meter 41,820 to 42,120, 300 kWh. Export meter 9,010 to 9,230, 220 kWh. Energy charges add up to 3,484.68 pesos. Other charges 127.50. Export credit 1,496.00 pesos and 120.00 brought forward come off. Current charges 1,996.18. Unpaid earlier bills 1,850.00. Total amount due 3,846.18." class="billsvg"><title>Sample net-metered bill, made-up numbers</title><rect x="1" y="1" width="418" height="551" rx="8" class="paper"/><text x="30" y="30" text-anchor="start" font-weight="700" font-size="13">SAMPLE POWER COMPANY</text><text x="410" y="30" text-anchor="end" font-size="12">Electric bill</text><text x="30" y="46" text-anchor="start" font-size="10">Account 0000-0000-00 (made up)</text><line x1="30" x2="410" y1="56" y2="56" class="rl"/><circle cx="16" cy="60" r="9" class="co"/><text x="16" y="64" text-anchor="middle" font-size="11" font-weight="700" class="con">1</text><text x="30" y="64" text-anchor="start" font-size="11">Previous reading</text><text x="410" y="64" text-anchor="end" font-size="11">Present reading</text><text x="30" y="80" text-anchor="start" font-weight="700" font-size="12">1 Sep 2026</text><text x="410" y="80" text-anchor="end" font-weight="700" font-size="12">1 Oct 2026</text><circle cx="16" cy="100" r="9" class="co"/><text x="16" y="104" text-anchor="middle" font-size="11" font-weight="700" class="con">2</text><text x="30" y="104" text-anchor="start" font-weight="700" font-size="11">METERING INFORMATION</text><text x="190" y="120" text-anchor="end" font-size="10">Previous</text><text x="262" y="120" text-anchor="end" font-size="10">Present</text><text x="322" y="120" text-anchor="end" font-size="10">Mult.</text><text x="410" y="120" text-anchor="end" font-size="10">kWh</text><text x="30" y="136" text-anchor="start" font-size="11">Import</text><text x="190" y="136" text-anchor="end" font-size="11">41,820</text><text x="262" y="136" text-anchor="end" font-size="11">42,120</text><text x="322" y="136" text-anchor="end" font-size="11">1</text><text x="410" y="136" text-anchor="end" font-weight="700" font-size="11">300</text><text x="30" y="152" text-anchor="start" font-size="11">Export</text><text x="190" y="152" text-anchor="end" font-size="11">9,010</text><text x="262" y="152" text-anchor="end" font-size="11">9,230</text><text x="322" y="152" text-anchor="end" font-size="11">1</text><text x="410" y="152" text-anchor="end" font-weight="700" font-size="11">220</text><line x1="30" x2="410" y1="164" y2="164" class="rl"/><circle cx="16" cy="170" r="9" class="co"/><text x="16" y="174" text-anchor="middle" font-size="11" font-weight="700" class="con">3</text><text x="30" y="174" text-anchor="start" font-weight="700" font-size="11">CHARGES FOR ENERGY</text><text x="300" y="174" text-anchor="end" font-size="10">Rate/kWh</text><text x="410" y="174" text-anchor="end" font-size="10">Amount</text><text x="30" y="190" text-anchor="start" font-size="11">Generation</text><text x="300" y="190" text-anchor="end" font-size="11">6.8000</text><text x="410" y="190" text-anchor="end" font-size="11">2,040.00</text><text x="30" y="205" text-anchor="start" font-size="11">Transmission</text><text x="300" y="205" text-anchor="end" font-size="11">1.1000</text><text x="410" y="205" text-anchor="end" font-size="11">330.00</text><text x="30" y="220" text-anchor="start" font-size="11">System loss (no VAT)</text><text x="300" y="220" text-anchor="end" font-size="11">0.5500</text><text x="410" y="220" text-anchor="end" font-size="11">165.00</text><text x="30" y="235" text-anchor="start" font-size="11">Distribution (per kWh part)</text><text x="300" y="235" text-anchor="end" font-size="11">1.4000</text><text x="410" y="235" text-anchor="end" font-size="11">420.00</text><text x="30" y="250" text-anchor="start" font-size="11">Universal charges</text><text x="300" y="250" text-anchor="end" font-size="11">0.4500</text><text x="410" y="250" text-anchor="end" font-size="11">135.00</text><text x="30" y="265" text-anchor="start" font-size="11">FIT-All (renewable)</text><text x="300" y="265" text-anchor="end" font-size="11">0.1300</text><text x="410" y="265" text-anchor="end" font-size="11">39.00</text><text x="30" y="280" text-anchor="start" font-size="11">VAT on the lines above</text><text x="300" y="280" text-anchor="end" font-size="11">12%</text><text x="410" y="280" text-anchor="end" font-size="11">355.68</text><text x="30" y="295" text-anchor="start" font-size="11">GEA-All (suspended)</text><text x="300" y="295" text-anchor="end" font-size="11">0.0000</text><text x="410" y="295" text-anchor="end" font-size="11">0.00</text><line x1="30" x2="410" y1="305" y2="305" class="rl"/><circle cx="16" cy="311" r="9" class="co"/><text x="16" y="315" text-anchor="middle" font-size="11" font-weight="700" class="con">4</text><text x="30" y="315" text-anchor="start" font-weight="700" font-size="11">OTHER CHARGES</text><text x="30" y="331" text-anchor="start" font-size="11">Supply charge</text><text x="410" y="331" text-anchor="end" font-size="11">85.00</text><text x="30" y="346" text-anchor="start" font-size="11">Metering charge</text><text x="410" y="346" text-anchor="end" font-size="11">24.00</text><text x="30" y="361" text-anchor="start" font-size="11">Local franchise tax</text><text x="410" y="361" text-anchor="end" font-size="11">18.50</text><circle cx="16" cy="375" r="9" class="co"/><text x="16" y="379" text-anchor="middle" font-size="11" font-weight="700" class="con">5</text><text x="30" y="379" text-anchor="start" font-size="11">Lifeline / senior citizen discount</text><text x="410" y="379" text-anchor="end" font-size="11">0.00</text><line x1="30" x2="410" y1="389" y2="389" class="rl"/><circle cx="16" cy="395" r="9" class="co"/><text x="16" y="399" text-anchor="middle" font-size="11" font-weight="700" class="con">6</text><text x="30" y="399" text-anchor="start" font-weight="700" font-size="11">NET METERING</text><text x="30" y="415" text-anchor="start" font-size="11">Energy exported</text><text x="300" y="415" text-anchor="end" font-size="11">220 kWh</text><text x="30" y="430" text-anchor="start" font-size="11">Export credit rate</text><text x="300" y="430" text-anchor="end" font-size="11">6.8000</text><text x="30" y="445" text-anchor="start" font-size="11">Export credit</text><text x="410" y="445" text-anchor="end" font-size="11">(1,496.00)</text><text x="30" y="460" text-anchor="start" font-size="11">Credit brought forward</text><text x="410" y="460" text-anchor="end" font-size="11">(120.00)</text><text x="30" y="475" text-anchor="start" font-size="11">Credit carried to next bill</text><text x="410" y="475" text-anchor="end" font-size="11">0.00</text><line x1="30" x2="410" y1="485" y2="485" class="rl"/><circle cx="16" cy="491" r="9" class="co"/><text x="16" y="495" text-anchor="middle" font-size="11" font-weight="700" class="con">7</text><text x="30" y="495" text-anchor="start" font-weight="700" font-size="11">CURRENT CHARGES</text><text x="410" y="495" text-anchor="end" font-weight="700" font-size="11">1,996.18</text><text x="30" y="511" text-anchor="start" font-size="11">Unpaid balance, earlier bills</text><text x="410" y="511" text-anchor="end" font-size="11">1,850.00</text><circle cx="16" cy="525" r="9" class="co"/><text x="16" y="529" text-anchor="middle" font-size="11" font-weight="700" class="con">8</text><text x="30" y="529" text-anchor="start" font-weight="700" font-size="12">TOTAL AMOUNT DUE</text><text x="410" y="529" text-anchor="end" font-weight="700" font-size="12">3,846.18</text></svg>
+    <figcaption>Illustration with made-up numbers. Not any utility's bill. Your bill's labels and order may differ.</figcaption>
+  </figure>
+  <p class="help">The numbers in circles match the sections below. In SCND, each field on the bill form has a "?" that links here.</p>
+
+  <h2 id="period"><span class="n">1</span> Billing period and reading dates</h2>
+  <!-- Source: Meralco, Understanding your bill (metering information, reading dates), read 3 Dec 2026. -->
+  <p>Use the previous and present reading dates on your bill, not the calendar month. A billing period rarely matches a month. In the sample it runs from 1 Sep 2026 to 1 Oct 2026. Take the solar kWh from your inverter app for the same dates, not for the month.</p>
+
+  <h2 id="metering"><span class="n">2</span> Metering information</h2>
+  <!-- Source: Meralco, Solar and Net Metering: the bill shows imports and exports separately (read 3 Dec 2026). Meralco, Understanding your bill: previous and present readings, multiplier, kWh (read 3 Dec 2026). -->
+  <p>A net-metered meter has two registers. <b>Import</b> counts the energy delivered to you. <b>Export</b> counts the energy you sent to the grid. Each has a previous reading, a present reading, sometimes a multiplier, and the kWh between them. A kWh is one unit of electricity, what your meter counts.</p>
+  <p>In the sample, import runs from 41,820 to 42,120, so you bought 300 kWh. Export runs from 9,010 to 9,230, so you sent 220 kWh. Import kWh goes in SCND as <b>Bought from the grid</b>. Export kWh goes in as <b>Sent to the grid</b>.</p>
+
+  <h2 id="variable"><span class="n">3</span> Charges that grow with kWh bought</h2>
+  <!-- Source: Meralco, Understanding your bill (rate components), and Davao Light, Getting to know your bill (unbundled charge definitions), both read 3 Dec 2026. Most utilities, private or co-op, follow the ERC's unbundled bill format. -->
+  <p>Look for lines such as Generation, Transmission, System loss, Distribution (the per kWh part), Universal charges, FIT-All (renewable) and the VAT on those lines. The rule of thumb: <b>if a line shows a peso rate per kWh times your kWh, it counts.</b></p>
+  <p>Add them up and type the total in SCND as <b>Variable charges</b>. In the sample: 2,040.00 + 330.00 + 165.00 + 420.00 + 135.00 + 39.00 + 355.68 = 3,484.68. If your bill prints only rates, switch SCND to "₱ per kWh" and type the rates added up.</p>
+  <!-- Source: ERC Resolution No. 28, Series of 2026, adopted 16 Sep 2026 (new bill format shows the allowable system loss charge separately, excluded from VAT), via Philstar, 29 Sep 2026. -->
+  <p>Under the new bill format the ERC adopted in September 2026, the system loss line may show no VAT. It still counts as a variable charge, because it grows with your kWh.</p>
+  <!-- Source: ERC extension of the GEA-All suspension to the Sep to Dec 2026 billing months, via GMA News (read 3 Dec 2026). -->
+  <p>GEA-All may show as 0.00 while its collection is suspended. That is the ERC's relief for the September to December 2026 billing months. A 0.00 line adds nothing, so leave it out or include it. The total is the same.</p>
+
+  <h2 id="fixed"><span class="n">4</span> Charges that do not change with solar</h2>
+  <!-- Source: Meralco, Understanding your bill; SolarPro Install, reading the net-metered Meralco bill (fixed charges stay whatever you export; read 29 Sep 2026, docs/SPEC.md). -->
+  <p>The supply or customer charge, the metering charge (both billed per month), the local franchise tax and similar lines do not depend on your kWh. Solar credit does not reduce them. This is why the bill never reaches zero. Do not add them to variable charges. In the sample they come to 127.50.</p>
+
+  <h2 id="discounts"><span class="n">5</span> Discounts</h2>
+  <!-- Source: Davao Light, Getting to know your bill (lifeline discount, Power Act reduction), read 3 Dec 2026. -->
+  <p>Lifeline, senior citizen and, on some bills, a Power Act reduction lower the bill. Leave them out of variable charges. SCND counts them with the part of the bill that does not change with solar, and the decoder explains it if the total comes out lower than the charges.</p>
+
+  <h2 id="export"><span class="n">6</span> The net-metering lines</h2>
+  <!-- Source: Meralco, Solar and Net Metering: exports earn the monthly blended generation cost; the bill prints an export credit rate (FAQ Q11), unused credits are banked and carried forward (FAQ Q12), read 3 Dec 2026.
+       ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7: credits "shall be banked, rolled-over and credited" to current and succeeding billing periods. -->
+  <p>Usually three lines: the export kWh, the export credit rate (pesos per kWh) and the export credit as a negative peso amount. In the sample, 220 kWh at 6.80 is 1,496.00 off the bill. Some bills also show a credit brought forward from last month and a credit carried to the next bill. Credit that is not used on one bill is banked and rolled over, as a bill credit, not cash.</p>
+  <p>Map them like this: the rate goes in as <b>Export credit rate</b>. The negative amount goes in as <b>Export credit on your bill</b>. The credit brought forward goes in as <b>Credit carried from last bill</b>. If your bill prints no export credit rate, use the generation charge per kWh. Most bills use the same figure.</p>
+
+  <h2 id="total"><span class="n">7</span> Total</h2>
+  <p>Use the <b>current charges</b> for this period, not the total amount due that includes unpaid earlier bills. In the sample that is 1,996.18. Variable charges, less the export credit and the credit brought forward, plus the fixed charges, gives 3,484.68 - 1,496.00 - 120.00 + 127.50 = 1,996.18.</p>
+
+  <h2 id="slips"><span class="n">8</span> Common slips</h2>
+  <ul>
+    <li><b>Wrong period.</b> The calendar month instead of the reading dates, or inverter kWh for a different set of days.</li>
+    <li><b>Total due instead of current charges.</b> The sample's total due is 3,846.18, but this period's charges are 1,996.18. The rest is an unpaid earlier bill.</li>
+    <li><b>Fixed charges added into variable charges.</b> It makes your buying rate read too high.</li>
+    <li><b>The first bill after a meter swap.</b> Export may be zero or partial, because the new meter did not run the whole period.</li>
+    <li><b>No export on the bill while the app shows power going out.</b> Net metering may not be active yet. Ask your utility when the bi-directional meter went in.</li>
+  </ul>
+
+  <h2>Check your own bill in SCND</h2>
+  <p>Every utility prints this a little differently. If a line does not fit these groups, ask your utility, or send us feedback with the label (no account numbers).</p>
+  <p class="guide-next"><a class="button primary" href="/">Check your own system in SCND</a></p>
+  <p class="help">SCND is free and runs in your browser. Your bills and kWh stay on your device.</p>
+  <p class="help"><a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/solar-net-metering" rel="noopener noreferrer">See how one utility shows it</a> (Meralco's net-metering bill explainer).</p>
+  </article>
+  <section class="sources"><h2>Sources</h2><ul>
+    <li><a href="https://restapi.celcor.com.ph/files/netmetering/ResolutionNo.15Seriesof2025.pdf" rel="noopener noreferrer">ERC Resolution No. 15, Series of 2025, credit banking and rollover, billing formula (read 3 Dec 2026)</a></li>
+    <li><a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/solar-net-metering" rel="noopener noreferrer">Meralco, Solar and Net Metering: the bill shows imports and exports separately, the export credit rate, FAQ Q11 and Q12 (read 3 Dec 2026)</a></li>
+    <li><a href="https://www.meralco.com.ph/residential/understand-your-bill" rel="noopener noreferrer">Meralco, Understanding your bill: metering information and rate components (read 3 Dec 2026)</a></li>
+    <li><a href="https://davaolight.com/index.php/pages/electronic-bills" rel="noopener noreferrer">Davao Light, Getting to know your bill: unbundled charges, lifeline discount, Power Act reduction (read 3 Dec 2026)</a></li>
+    <li><a href="https://www.philstar.com/headlines/2026/09/29/2559801/new-electric-bill-format-reflect-vat-exempt-system-loss-charges" rel="noopener noreferrer">Philstar, new electric bill format with VAT-exempt system loss charges, ERC Resolution No. 28, Series of 2026 (29 Sep 2026)</a></li>
+    <li><a href="https://www.gmanetwork.com/news/money/economy/999126/consumers-get-four-more-months-of-relief-as-erc-extends-gea-all-charge-suspension/story/" rel="noopener noreferrer">GMA News, ERC extends the GEA-All suspension to the September to December 2026 billing months (read 3 Dec 2026)</a></li>
+  </ul></section>
+  <nav class="foot-guides" aria-label="Guides"><b>Guides</b>
+    <a href="/guide/read-your-bill">Read your bill</a>
+    <a href="/guide/read-your-bill">Read your bill</a>
+    <a href="/guide/net-metering-bill">Why your bill is not zero</a>
+    <a href="/guide/app-vs-bill">App vs bill</a>
+    <a href="/guide/performance-ratio">What PR means</a>
+    <a href="/guide/method">How SCND works</a>
+    <a href="/guide/solar-quote-check">Check a solar quote</a>
+  </nav>
+  <p class="foot-sign"><img src="/icons/logo.svg" width="48" height="22" alt=""><span>Your second meter for rooftop solar. A personal project by Alfred Balaga.</span></p>
+</main>
+</body>
+</html>

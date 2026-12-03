@@ -94,7 +94,7 @@ test('guides: each page has a title, description, matching canonical and only th
 test('guides: sitemap and footer links point at files we ship', () => {
   const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
   const locs = [...sitemap.matchAll(/<loc>https:\/\/myscnd\.app(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
-  const linked = [...html.matchAll(/href="(\/guide\/[^"]+)"/g)].map((m) => m[1]);
+  const linked = [...html.matchAll(/href="(\/guide\/[^"#]+)["#]/g)].map((m) => m[1]);
   for (const p of [...locs.filter((x) => x !== '/'), ...linked]) assert.ok(existsSync(new URL('../public' + p + '.html', import.meta.url)), p);
   assert.equal(locs.length, guides.length + 1);
 });
@@ -125,9 +125,30 @@ test('README does not state a test count', () => {
 // UI audit, 14 Nov 2026 (docs/ui-audit-2026-11-14.md): the order of the lower page is part of the design.
 test('html: lower page runs bills, add a bill, weather, totals, next steps; footer keeps the feedback caveat under its link', () => {
   const at = (x) => { const i = html.indexOf(x); assert.ok(i > 0, x); return i; };
-  const order = ['<article class="card">', 'id="bills-end"', 'Was it the weather?', 'class="group-h"', 'Payback so far', 'Year over year', 'class="card next"', 'id="findings"', '<footer class="foot">'].map(at);
+  const order = ['<article class="card"', 'id="bills-end"', 'Was it the weather?', 'class="group-h"', 'Payback so far', 'Year over year', 'class="card next"', 'id="findings"', '<footer class="foot">'].map(at);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   const foot = html.slice(at('<footer class="foot">'));
   assert.ok(foot.indexOf('class="foot-note"') < foot.indexOf('class="foot-guides"'), 'caveat sits before the guides');
   assert.match(foot, /class="foot-data">[^\n]*NASA POWER[^\n]*Weather data by Open-Meteo\.com[^\n]*CC BY 4\.0/, 'a short data credit stays in view');
+});
+
+// B2 (Fred, 3 Dec 2026): the verdict sits above the bill numbers on a phone. "From your bill" is a section of its own,
+// shown only once PR shows, so the first screen asks for dates and solar kWh and nothing else.
+test('html (B2): the bill numbers sit under the answer, inside the block that only renders once PR shows', () => {
+  const dial = html.indexOf('class="dial" x-effect="paintSvg($el, dial(b))"'), nums = html.indexOf('<summary>Numbers from your bill</summary>'), weather = html.indexOf('<!-- Weather or system? (F4) -->');
+  assert.ok(dial > 0 && dial < nums && nums < weather, 'dial, then bill numbers, then the weather section');
+  assert.ok(html.lastIndexOf('<template x-if="result(b) && result(b).pr !== null">', nums) > html.lastIndexOf('<legend>Billing period</legend>', nums), 'rendered under the PR template');
+  assert.equal((html.match(/<legend>From your bill<\/legend>/g) ?? []).length, 0);
+});
+test('html (B3): each soft entry line sits under its field and never blocks', () => {
+  for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" x-show="warnText\\(b, '${g}'\\)"`));
+  assert.match(html, /@input="b\.chk = false" @change="b\.chk = true"/);   // shows on leaving a field, clears on the next edit
+});
+
+// C (Fred, 3 Dec 2026): the expectation card sits under the dial, above the bill numbers, and links the app-vs-bill guide.
+test('html (C): the expectation card is under the dial and the app-vs-bill link is on the bill', () => {
+  const dial = html.indexOf('class="dial" x-effect="paintSvg($el, dial(b))"'), card = html.indexOf('Why your bill is not what you were told</h4>'), nums = html.indexOf('<summary>Numbers from your bill</summary>');
+  assert.ok(dial > 0 && dial < card && card < nums);
+  assert.match(html, /x-show="appGap\(b\)"[^\n]*href="\/guide\/app-vs-bill"/);
+  assert.doesNotMatch(html, /class="why" aria-label/);   // .why is the landing paragraph's class
 });

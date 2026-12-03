@@ -213,15 +213,70 @@ test('energySplit edge: S < 0 returns an error object, not a number', () => {
 // ---- money ----
 test('importRate golden: 3000 / 300 kWh = 10 per kWh', () => near(c.importRate({ variableCharges: 3000, i: 300 }), 10));
 test('importRate edge: zero import is an error', () => assert.ok(c.isError(c.importRate({ variableCharges: 3000, i: 0 }))));
-test('savings golden: 250 x 10 + 150 x 5 = 3250', () => near(c.savings({ s: 250, x: 150, rImport: 10, rExport: 5 }), 3250));
-test('savings edge: negative self-consumption is an error', () => assert.ok(c.isError(c.savings({ s: -1, x: 0, rImport: 10, rExport: 5 }))));
-test('savings edge: export credit counts only up to the variable charges', () => {
-  // 500 kWh exported at 9.70 = 4,850 credit against 1,200 variable charges: only 1,200 counts.
-  near(c.savings({ s: 100, x: 500, rImport: 12, rExport: 9.7, creditCap: 1200 }), 100 * 12 + 1200);
-  near(c.uncountedCredit({ x: 500, rExport: 9.7, creditCap: 1200 }), 3650);
-  near(c.savings({ s: 250, x: 150, rImport: 10, rExport: 5, creditCap: 3600 }), 3250);   // under the cap: unchanged
-  assert.equal(c.uncountedCredit({ x: 150, rExport: 5, creditCap: 3600 }), 0);
+test('savings golden: 250 x 10 + 150 x 5 = 3250', () => near(c.savings({ s: 250, rImport: 10, creditApplied: 150 * 5 }), 3250));
+test('savings edge: negative self-consumption is an error', () => assert.ok(c.isError(c.savings({ s: -1, rImport: 10, creditApplied: 0 }))));
+test('savings golden: solar used x buying rate + the credit applied', () => {
+  near(c.savings({ s: 100, rImport: 12, creditApplied: 1200 }), 100 * 12 + 1200);
+  assert.ok(c.isError(c.savings({ s: 100, rImport: 12, creditApplied: -1 })));
 });
+
+// ---- creditChain (A1, 3 Dec 2026). Worked example, made-up numbers: 9.70 per kWh is Meralco's September 2026 generation charge. ----
+// Bill 1: 1 Mar to 1 Apr, 500 kWh sent, variable charges 1,200. Bill 2: 1 Apr to 1 May, 200 kWh, 4,000. Bill 3: 21 May to 21 Jun (20-day gap), 300 kWh, 3,000.
+const chainRows = (extra = {}) => [
+  { start: '2026-03-01', end: '2026-04-01', earned: 500 * 9.7, cap: 1200 },
+  { start: '2026-04-01', end: '2026-05-01', earned: 200 * 9.7, cap: 4000, ...extra[1] },
+  { start: '2026-05-21', end: '2026-06-21', earned: 300 * 9.7, cap: 3000, ...extra[2] },
+];
+test('creditChain golden: the credit that does not fit is banked, used on the next bill, and a gap breaks the chain', () => {
+  const [a, b, d] = c.creditChain(chainRows());
+  near(a.carriedIn, 0); near(a.applied, 1200); near(a.carriedOut, 3650); assert.equal(a.carryUnknown, false);
+  near(b.carriedIn, 3650); near(b.available, 5590); near(b.applied, 4000); near(b.carriedOut, 1590); assert.equal(b.mismatch, null);
+  near(d.carriedIn, 0); near(d.applied, 2910); near(d.carriedOut, 0); assert.equal(d.carryUnknown, true);
+  near(a.applied + b.applied + d.applied, 1200 + 4000 + 2910);   // each peso counted once, in the bill that used it
+});
+test('creditChain: a carry-in the owner typed that matches raises no line; one that does not does, and overrides', () => {
+  const ok = c.creditChain(chainRows({ 1: { ownerCarryIn: 3650 } }))[1];
+  assert.equal(ok.mismatch, null); near(ok.carriedIn, 3650);
+  const off = c.creditChain(chainRows({ 1: { ownerCarryIn: 2000 } }))[1];
+  assert.deepEqual(off.mismatch, { entered: 2000, expected: 3650 }); near(off.carriedIn, 2000); near(off.applied, 3940); near(off.carriedOut, 0);
+  // Within ROUND_PHP + 2%: 3,650 x 2% = 73, so 3,700 passes and 3,740 does not.
+  assert.equal(c.creditChain(chainRows({ 1: { ownerCarryIn: 3700 } }))[1].mismatch, null);
+  assert.ok(c.creditChain(chainRows({ 1: { ownerCarryIn: 3740 } }))[1].mismatch);
+});
+test('creditChain: after a gap the owner can type the carry-in, which clears the unknown flag', () => {
+  const d = c.creditChain(chainRows({ 2: { ownerCarryIn: 1590 } }))[2];
+  near(d.carriedIn, 1590); assert.equal(d.carryUnknown, false); assert.equal(d.mismatch, null); near(d.applied, 3000); near(d.carriedOut, 1500);
+});
+test('creditChain edge: an unusable bill breaks the chain; the first bill is never flagged unknown', () => {
+  const rows = chainRows(); rows[1] = { ...rows[1], earned: NaN };
+  const r = c.creditChain([{ ...rows[0], end: '2026-04-01' }, rows[1], { ...rows[2], start: '2026-05-01' }]);
+  assert.equal(r[1].valid, false); assert.equal(r[2].carryUnknown, true); assert.equal(r[0].carryUnknown, false);
+  assert.equal(c.creditChain([{ ...rows[0], ownerCarryIn: 500 }])[0].mismatch, null);   // nothing earlier to compare with
+});
+// ---- exportCredit (A2, 3 Dec 2026) ----
+test('exportCredit golden: a printed credit that matches X x rate raises nothing and is the credit used', () => {
+  const r = c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 });
+  near(r.earned, 4850); near(r.worked, 4850); assert.equal(r.mismatch, null);
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850.3 }).mismatch, null);   // inside ROUND_PHP
+});
+test('exportCredit edge: a printed credit that differs by more than ROUND_PHP + 2% is reported and still used', () => {
+  const r = c.exportCredit({ x: 500, rExport: 9.7, printed: 4400 });
+  near(r.earned, 4400); assert.deepEqual(r.mismatch, { printed: 4400, worked: 4850, rate: 9.7, x: 500 });
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 - 97 }).mismatch, null);   // 2% of 4,850 is 97
+  assert.ok(c.exportCredit({ x: 500, rExport: 9.7, printed: 4850 - 98 }).mismatch);
+});
+test('exportCredit edge: nothing printed is today\'s X x rate; bad input is an error', () => {
+  near(c.exportCredit({ x: 500, rExport: 9.7, printed: NaN }).earned, 4850);
+  assert.equal(c.exportCredit({ x: 500, rExport: 9.7, printed: NaN }).mismatch, null);
+  assert.ok(c.isError(c.exportCredit({ x: -1, rExport: 9.7, printed: NaN })));
+});
+test('billDecode (A2): the credit the bill printed is the one taken off, and carried-in credit comes off first', () => {
+  const d = c.billDecode({ importKwh: 300, exportKwh: 220, genRate: 9.7, varCharges: 3600, total: 2000, creditPrinted: 2000 });
+  near(d.exportCredit, 2000); near(d.afterCredit, 1600);
+  const e = c.billDecode({ importKwh: 300, exportKwh: 200, genRate: 9.7, varCharges: 4000, total: 400, creditIn: 3650 });
+  near(e.afterCredit, 0); near(e.excess, 1590); assert.ok(e.flags.includes('credit_exceeds_variable'));
+});
+
 test('loadShiftValue golden: 11 - 5 = 6', () => near(c.loadShiftValue({ rImport: 11, rExport: 5 }), 6));
 test('loadShiftValue edge: missing rate is an error', () => assert.ok(c.isError(c.loadShiftValue({ rImport: 11 }))));
 
@@ -404,4 +459,64 @@ test('impliedPr golden and edge: promised kWh over the sun the panels get', () =
   near(c.impliedPr({ promisedKwhYear: 7500, kWp: 5, hPoaYear: 2000 }), 0.75);
   assert.ok(c.prTooHigh(c.impliedPr({ promisedKwhYear: 9500, kWp: 5, hPoaYear: 2000 })));
   assert.ok(c.isError(c.impliedPr({ promisedKwhYear: 0, kWp: 5, hPoaYear: 2000 })));
+});
+
+// ---- entryWarnings (B3, Fred, 3 Dec 2026): soft display checks, tested at each edge ----
+const W = (o) => c.entryWarnings({ kWp: 5, days: 30, solarKwh: 500, exportKwh: 100, hybrid: false, exportRate: 9.7, importKwh: 300, varCharges: 3600, ...o }).map((x) => x.id);
+test('entryWarnings golden: a normal bill raises nothing', () => assert.deepEqual(W({}), []));
+test('entryWarnings edge: solar above 6 x kWp x days warns, at the edge it does not', () => {
+  assert.deepEqual(W({ solarKwh: 900, exportKwh: 0 }), []);            // 6 x 5 x 30 = 900
+  assert.deepEqual(W({ solarKwh: 900.5, exportKwh: 0 }), ['solar_high']);
+  assert.equal(c.entryWarnings({ kWp: 5, days: 30, solarKwh: 900.5 })[0].days, 30);
+});
+test('entryWarnings edge: solar below 1 x kWp x days warns when above zero, at the edge it does not', () => {
+  assert.deepEqual(W({ solarKwh: 150, exportKwh: 0 }), []);            // 1 x 5 x 30 = 150
+  assert.deepEqual(W({ solarKwh: 149, exportKwh: 0 }), ['solar_low']);
+  assert.deepEqual(W({ solarKwh: 0, exportKwh: 0 }), []);
+});
+test('entryWarnings edge: kWh sent above solar kWh warns on an on-grid system only', () => {
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 500 }), []);
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 501 }), ['export_above_solar']);
+  assert.deepEqual(W({ solarKwh: 500, exportKwh: 501, hybrid: true }), []);
+});
+test('entryWarnings edge: an export rate outside 4 to 15 warns, the edges do not', () => {
+  for (const r of [4, 15]) assert.deepEqual(W({ exportRate: r }), []);
+  for (const r of [3.99, 15.01, 2910]) assert.deepEqual(W({ exportRate: r }), ['rate_unusual']);
+  assert.deepEqual(W({ exportRate: 0 }), []);   // empty or zero is not an "unusual rate"
+});
+test('entryWarnings edge: variable charges per kWh bought outside 6 to 20 warn, the edges do not', () => {
+  assert.deepEqual(W({ varCharges: 1800 }), []);     // 6.00
+  assert.deepEqual(W({ varCharges: 6000 }), []);     // 20.00
+  assert.deepEqual(W({ varCharges: 1799 }), ['var_rate_unusual']);
+  assert.deepEqual(W({ varCharges: 6001 }), ['var_rate_unusual']);
+  near(c.entryWarnings({ importKwh: 300, varCharges: 9000 })[0].rate, 30);
+});
+test('entryWarnings edge: missing numbers are skipped, not warned about', () => {
+  assert.deepEqual(c.entryWarnings({}), []);
+  assert.deepEqual(c.entryWarnings({ kWp: 5, days: NaN, solarKwh: 1e6 }), []);
+});
+
+// ---- The expectation gap (C, Fred, 3 Dec 2026) ----
+test('selfUseNudge golden: above 40% of solar sent, a kWh moved is worth r_import - r_export; at 40% or below it is silent', () => {
+  const n = c.selfUseNudge({ g: 500, x: 250, rImport: 12, rExport: 9.7 });
+  near(n.shift, 2.3); near(n.exportShare, 0.5);
+  assert.equal(c.selfUseNudge({ g: 500, x: 200, rImport: 12, rExport: 9.7 }), null);    // exactly 40%
+  assert.ok(c.selfUseNudge({ g: 500, x: 201, rImport: 12, rExport: 9.7 }));
+  assert.equal(c.selfUseNudge({ g: 500, x: 300, rImport: 9, rExport: 9.7 }), null);     // nothing to gain, so nothing to say
+  assert.equal(c.selfUseNudge({ g: 0, x: 0, rImport: 12, rExport: 9.7 }), null);
+});
+test('appBillGap golden: more than 10% apart is reported, 10% or less is not', () => {
+  assert.equal(c.appBillGap({ appKwh: 220, billKwh: 200 }), null);     // exactly 10%
+  near(c.appBillGap({ appKwh: 221, billKwh: 200 }).gapPct, 10.5);
+  near(c.appBillGap({ appKwh: 150, billKwh: 200 }).gapPct, -25);
+  assert.equal(c.appBillGap({ appKwh: NaN, billKwh: 200 }), null);
+  assert.equal(c.appBillGap({ appKwh: 50, billKwh: 0 }), null);
+});
+test('whatMoved golden: the figure with the biggest relative change since the last bill', () => {
+  const before = { rImport: 12, rExport: 9.7, other: 130 };
+  assert.deepEqual(c.whatMoved({ rImport: 12.1, rExport: 9.7, other: 190 }, before), { key: 'other', from: 130, to: 190 });
+  assert.equal(c.whatMoved({ rImport: 13.5, rExport: 9.6, other: 131 }, before).key, 'rImport');
+  assert.equal(c.whatMoved({ ...before }, before), null);
+  assert.equal(c.whatMoved(before, null), null);
+  assert.equal(c.whatMoved({ rImport: 12, rExport: 9.7, other: NaN }, before), null);
 });

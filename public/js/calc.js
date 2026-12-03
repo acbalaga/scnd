@@ -331,17 +331,61 @@ export function importRate({ variableCharges, i }) {
   return variableCharges / i;
 }
 
-// Savings = S x r_import + export credit, where the credit is X x r_export capped at creditCap (the bill's variable
-// charges). Credit above the variable charges does not lower this bill, and how it carries over is not verified
-// (see billDecode), so it is not counted. Decided by Fred, 1 Oct 2026. Without creditCap the credit is uncapped.
-export function savings({ s, x, rImport, rExport, creditCap }) {
-  if (![s, x, rImport, rExport].every(Number.isFinite) || s < 0 || x < 0) return err('bad_input', 'Need S, X >= 0 and numeric rates.');
-  const credit = x * rExport, cap = Number.isFinite(creditCap) && creditCap >= 0 ? creditCap : Infinity;
-  return s * rImport + Math.min(credit, cap);
+// Savings = S x r_import + the export credit that was applied to this bill (creditChain below). Summing `applied` over
+// bills counts each peso of credit once, in the bill that used it.
+export function savings({ s, rImport, creditApplied }) {
+  if (![s, rImport, creditApplied].every(Number.isFinite) || s < 0 || creditApplied < 0) return err('bad_input', 'Need S >= 0, a numeric rate and a credit applied >= 0.');
+  return s * rImport + creditApplied;
 }
-// Export credit left out of savings by the cap (0 when the credit fits inside the variable charges).
-export function uncountedCredit({ x, rExport, creditCap }) {
-  return Number.isFinite(creditCap) && [x, rExport].every(Number.isFinite) ? Math.max(x * rExport - creditCap, 0) : 0;
+
+// Export credit carry-over, bill by bill (A1, Fred, 3 Dec 2026).
+// Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended Net-Metering Agreement Sec. 7:
+// the net amount = subtotal for import energy - subtotal for export energy - peso amount credited in the previous
+// month. If negative, the DU credits it to the next bill, and net-metering credits "shall be banked, rolled-over and
+// credited" against current and later billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026): unused credits
+// are banked and carried forward while the account and agreement stay eligible. They are bill credits, not cash.
+// Cap: Res. 15 nets credit against the bill's import energy subtotal. SCND uses the owner's variable charges as a stand-in.
+//
+// rows: bills oldest first, { start, end, earned, cap, ownerCarryIn }
+//   earned        credit from this bill's export, pesos (X x r_export, or the credit the bill printed)
+//   cap           the bill's variable charges, pesos (the most credit this bill can take off)
+//   ownerCarryIn  "credit carried from last bill" if the owner typed it, else NaN
+// A row without finite earned and cap is not usable: it breaks the chain, and the next bill's carry-in is unknown.
+// Returns one entry per row: { valid, earned, carriedIn, available, applied, carriedOut, carryUnknown, mismatch }
+//   carryUnknown  true when the carry-in is not known: no consecutive earlier bill to take it from and nothing typed
+//                 (never for the first row, which has no earlier bill to expect)
+//   mismatch      { entered, expected } when the owner typed a carry-in that differs from the one worked out from the
+//                 earlier bill by more than ROUND_PHP + CREDIT_MISMATCH_PCT, else null
+// An owner-entered carry-in overrides the worked-out one.
+export const CREDIT_MISMATCH_PCT = 0.02;
+export function creditChain(rows) {
+  const out = [];
+  rows.forEach((r, k) => {
+    const prev = k > 0 ? out[k - 1] : null;
+    if (![r.earned, r.cap].every(Number.isFinite) || r.earned < 0 || r.cap < 0) { out.push({ valid: false, carriedOut: NaN }); return; }
+    const entered = Number.isFinite(r.ownerCarryIn) && r.ownerCarryIn >= 0 ? r.ownerCarryIn : null;
+    const worked = prev && prev.valid && isConsecutive(rows[k - 1], r) ? prev.carriedOut : null;
+    const carriedIn = entered ?? worked ?? 0;
+    const available = r.earned + carriedIn, applied = Math.min(available, r.cap);
+    const mismatch = entered !== null && worked !== null && Math.abs(entered - worked) > ROUND_PHP + CREDIT_MISMATCH_PCT * worked ? { entered, expected: worked } : null;
+    out.push({ valid: true, earned: r.earned, carriedIn, available, applied, carriedOut: available - applied, carryUnknown: k > 0 && entered === null && worked === null, mismatch });
+  });
+  return out;
+}
+
+// Export credit for one bill (A2, Fred, 3 Dec 2026). The bill may print the credit as its own negative line. When the owner
+// types it, that amount is the credit (the utility's own figure); otherwise it is X x the export credit rate.
+// Meralco says exports earn the monthly blended generation cost (net-metering FAQ Q11, read 3 Dec 2026) and prints an
+// export credit rate on its net-metering bill, so the printed figure can differ from X x the generation charge.
+// printed: the credit as a positive peso amount, or NaN when the owner did not enter it.
+// Returns { earned, worked, mismatch }: mismatch is { printed, worked, rate, x } when the printed amount differs from
+// X x rate by more than ROUND_PHP + CREDIT_MISMATCH_PCT, else null.
+export function exportCredit({ x, rExport, printed }) {
+  if (![x, rExport].every(Number.isFinite) || x < 0 || rExport < 0) return err('bad_input', 'Need kWh sent and an export credit rate as numbers >= 0.');
+  const worked = x * rExport;
+  if (!Number.isFinite(printed) || printed < 0) return { earned: worked, worked, mismatch: null };
+  const mismatch = Math.abs(printed - worked) > ROUND_PHP + CREDIT_MISMATCH_PCT * worked ? { printed, worked, rate: rExport, x } : null;
+  return { earned: printed, worked, mismatch };
 }
 
 // ---------- F2: bill decoder ----------
@@ -353,30 +397,33 @@ export function uncountedCredit({ x, rExport, creditCap }) {
 //   other         total minus afterCredit: fixed charges, taxes and anything not in "variable charges"
 //   coverage      share of variable charges the credit offsets (null if variable charges are 0)
 //   exportGap     rImport - genRate: what a kWh used at home earns over a kWh exported
-//   excess        credit above the variable charges (0 unless credit_exceeds_variable); not modelled, only shown
+//   excess        credit above the variable charges (0 unless credit_exceeds_variable); banked for the next bill
 //   noFixed       true when the total equals what is left after the credit (within rounding): nothing is left for
 //                 fixed charges, which usually means they were included in the variable charges entered
 // Bills print to the centavo but owners round, so totals within ROUND_PHP of the worked-out figure count as matching.
 // Claims behind it (docs/SPEC.md, sources dated 29 Sep 2026: Lakasolar "rebate vs net metering",
 // SolarPro Install "reading the net-metered Meralco bill"): exports are credited at the generation
 // charge, not the retail rate; fixed charges do not shrink with solar, so the bill stays above zero.
-// Not verified: how a credit larger than the variable charges is carried over. We flag it, not model it.
+// A credit larger than the variable charges is banked and taken off the next bill (ERC Res. 15, s. 2025, see creditChain).
+// creditIn: credit carried in from the last bill, pesos (0 when none). It is taken off with this bill's own export credit.
 export const ROUND_PHP = 0.5;
-export function billDecode({ importKwh, exportKwh, genRate, varCharges, total }) {
+export function billDecode({ importKwh, exportKwh, genRate, varCharges, total, creditIn = 0, creditPrinted = NaN }) {
   if (![importKwh, exportKwh, genRate, varCharges, total].every(Number.isFinite) || [importKwh, exportKwh, genRate, varCharges, total].some((v) => v < 0)) {
     return err('bad_input', 'Need import kWh, export kWh, generation charge, variable charges and total as numbers >= 0.');
   }
+  if (!Number.isFinite(creditIn) || creditIn < 0) return err('bad_input', 'Credit carried in must be a number >= 0.');
   if (importKwh <= 0) return err('bad_input', 'Imported kWh must be above zero to work out your buying rate.');
   const rImport = varCharges / importKwh;
-  const exportCredit = exportKwh * genRate;
-  const raw = varCharges - exportCredit;
+  // The credit the bill printed, when the owner typed it, is the one that was applied (A2).
+  const exportCredit = Number.isFinite(creditPrinted) && creditPrinted >= 0 ? creditPrinted : exportKwh * genRate;
+  const raw = varCharges - exportCredit - creditIn;
   const afterCredit = Math.max(raw, 0);
   const other = total - afterCredit;
   const flags = [];
   if (genRate > rImport) flags.push('gen_above_buy');
   if (raw < 0) flags.push('credit_exceeds_variable');
   if (other < -ROUND_PHP) flags.push('total_below_charges');
-  return { rImport, exportCredit, afterCredit, other, excess: Math.max(-raw, 0), noFixed: Math.abs(other) <= ROUND_PHP,
+  return { rImport, exportCredit, creditIn, afterCredit, other, excess: Math.max(-raw, 0), noFixed: Math.abs(other) <= ROUND_PHP,
     coverage: varCharges > 0 ? exportCredit / varCharges : null, exportGap: rImport - genRate, flags };
 }
 
@@ -492,4 +539,67 @@ export function sanityFlags({ kWp, acKw, exportKwh, netMeteringActive, outageHou
   if (netMeteringActive === true && exportKwh === 0) flags.push('no_export_after_activation');
   if (Number.isFinite(outageHours) && outageHours > 0) flags.push('outage');
   return flags;
+}
+
+// ---------- Soft sanity warnings at entry (B3) ----------
+
+// Soft display checks, set by Fred, 3 Dec 2026. They only draw an amber line under a field after the owner finishes
+// typing; they never block, change a result, or decide a PR band. Not thresholds in the pass/fail sense.
+export const WARN_SOLAR_MAX_KWH_PER_KWP_DAY = 6;   // more than this many kWh per kWp per day is more than panels make
+export const WARN_SOLAR_MIN_KWH_PER_KWP_DAY = 1;   // less than this is low for a working system
+export const WARN_RATE_MIN_PHP = 4, WARN_RATE_MAX_PHP = 15;          // export credit rate or generation charge, pesos per kWh
+export const WARN_VAR_PER_KWH_MIN_PHP = 6, WARN_VAR_PER_KWH_MAX_PHP = 20;   // variable charges divided by kWh bought
+
+// Returns the warnings that apply, each { id, ...numbers the copy needs }. Any input that is not a finite number is skipped.
+//   days: length of the billing period; solarKwh: from the inverter app; exportKwh: kWh sent; hybrid: skips the
+//   "sent more than the panels made" check, because a battery can export stored energy; exportRate: peso per kWh;
+//   importKwh and varCharges: kWh bought and the variable charges in pesos.
+export function entryWarnings({ kWp, days, solarKwh, exportKwh, hybrid, exportRate, importKwh, varCharges }) {
+  const out = [], ok = (...v) => v.every(Number.isFinite);
+  if (ok(kWp, days, solarKwh) && kWp > 0 && days > 0) {
+    if (solarKwh > WARN_SOLAR_MAX_KWH_PER_KWP_DAY * kWp * days) out.push({ id: 'solar_high', days });
+    else if (solarKwh > 0 && solarKwh < WARN_SOLAR_MIN_KWH_PER_KWP_DAY * kWp * days) out.push({ id: 'solar_low', days });
+  }
+  if (!hybrid && ok(solarKwh, exportKwh) && exportKwh > solarKwh) out.push({ id: 'export_above_solar' });
+  if (ok(exportRate) && exportRate > 0 && (exportRate < WARN_RATE_MIN_PHP || exportRate > WARN_RATE_MAX_PHP)) out.push({ id: 'rate_unusual', rate: exportRate });
+  if (ok(importKwh, varCharges) && importKwh > 0 && varCharges > 0) {
+    const r = varCharges / importKwh;
+    if (r < WARN_VAR_PER_KWH_MIN_PHP || r > WARN_VAR_PER_KWH_MAX_PHP) out.push({ id: 'var_rate_unusual', rate: r });
+  }
+  return out;
+}
+
+// ---------- The expectation gap (C) ----------
+
+// Self-use nudge (C3, Fred, 3 Dec 2026): when more than this share of the solar kWh went to the grid, moving use into the
+// daytime is worth r_import - r_export per kWh moved. No appliance numbers are invented.
+export const SELF_USE_NUDGE_EXPORT_SHARE = 0.40;
+export function selfUseNudge({ g, x, rImport, rExport }) {
+  if (![g, x, rImport, rExport].every(Number.isFinite) || g <= 0 || x < 0) return null;
+  const shift = rImport - rExport;
+  return x / g > SELF_USE_NUDGE_EXPORT_SHARE && shift > 0 ? { exportShare: x / g, shift } : null;
+}
+
+// App vs bill (C4, Fred, 3 Dec 2026): the inverter app's export and the bill's export are read by different meters and
+// rarely match. When they differ by more than this share of the bill's figure, the app-vs-bill guide is linked.
+export const APP_BILL_GAP_SHARE = 0.10;
+export function appBillGap({ appKwh, billKwh }) {
+  if (![appKwh, billKwh].every(Number.isFinite) || appKwh < 0 || billKwh <= 0) return null;
+  const gap = (appKwh - billKwh) / billKwh;
+  return Math.abs(gap) > APP_BILL_GAP_SHARE ? { appKwh, billKwh, gapPct: gap * 100 } : null;
+}
+
+// Which of three figures moved most since the last bill (C1): the buying rate, the export credit rate, or the part of the
+// bill that does not change with solar ("other"). Relative change, so pesos and pesos per kWh compare. Each is
+// { rImport, rExport, other }. Returns { key, from, to } or null when there is nothing to compare or none moved by 0.5%.
+export function whatMoved(now, before) {
+  if (!now || !before) return null;
+  let best = null;
+  for (const key of ['rImport', 'rExport', 'other']) {
+    const a = before[key], b = now[key];
+    if (![a, b].every(Number.isFinite) || a <= 0) continue;
+    const change = Math.abs(b / a - 1);
+    if (change >= 0.005 && (!best || change > best.change)) best = { key, from: a, to: b, change };
+  }
+  return best ? { key: best.key, from: best.from, to: best.to } : null;
 }

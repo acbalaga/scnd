@@ -9,7 +9,7 @@
 // BUILD is a hash of the files in SHELL: test/sw.test.mjs fails when a listed file changes and BUILD does not, and
 // `node scripts/sw-version.mjs` updates it. A new BUILD installs a fresh copy and deletes the old one.
 // Kill switch: docs/SERVICE-WORKER.md has a sw.js that removes itself and its cache from every visitor.
-const BUILD = '7ade0a659791';
+const BUILD = '6f4fde428347';
 const CACHE = `scnd-${BUILD}`;
 // SHELL-START
 const SHELL = [
@@ -42,6 +42,7 @@ const SHELL = [
   "/fonts/dseg7-classic-latin-700-normal.woff2",
   "/fonts/pixelify-sans-latin-400-normal.woff2",
   "/fonts/pixelify-sans-latin-700-normal.woff2",
+  "/guide/read-your-bill",
   "/guide/net-metering-bill",
   "/guide/app-vs-bill",
   "/guide/performance-ratio",

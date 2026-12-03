@@ -88,17 +88,18 @@ test('findings edge: two low months judged without a weather check say so in the
   assert.match(mixed, /not checked/);
 });
 
-// Pre-launch audit M-3 (31 Oct 2026): export credit left out of savings is named wherever the payback gap is shown.
-test('findings golden (M-3): payback question names credit left out of savings', () => {
-  const r = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: PAYBACK_MIN_DAYS }, creditLeftOut: 1250 });
+// A1 (3 Dec 2026): banked export credit is named wherever the payback gap is shown, as a bill credit, not cash.
+test('findings golden (A1): payback question names the banked credit that is in the savings', () => {
+  const r = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: PAYBACK_MIN_DAYS }, creditBanked: 1250 });
   const t = r.items.find((i) => i.id === 'payback').text;
-  assert.match(t, /₱1,250/); assert.match(t, /carries over/);
+  assert.match(t, /include ₱1,250 of banked export credit/); assert.match(t, /not cash/);
+  assert.ok(!/left out|carries over|not confirmed/.test(t));
 });
-test('findings edge (M-3): before a year, the credit caveat joins the awareness note; no credit, no caveat', () => {
-  const early = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: 90 }, creditLeftOut: 900 });
-  assert.ok(early.uncertainty.some((u) => /₱900/.test(u)));
-  const none = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: PAYBACK_MIN_DAYS }, creditLeftOut: 0 });
-  assert.ok(!/carries over/.test(none.items.find((i) => i.id === 'payback').text));
+test('findings edge (A1): before a year, the banked line joins the awareness note; no banked credit, no line', () => {
+  const early = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: 90 }, creditBanked: 900 });
+  assert.ok(early.uncertainty.some((u) => /₱900 of banked/.test(u)));
+  const none = findings({ bills: [bill()], payback: { saved: 8000, promised: 10000, days: PAYBACK_MIN_DAYS }, creditBanked: 0 });
+  assert.ok(!/banked/.test(none.items.find((i) => i.id === 'payback').text));
 });
 
 test('findings golden: the degradation question gives the spread of the pairs (ticket #45)', () => {

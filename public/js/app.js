@@ -51,8 +51,20 @@ const FLAG_TEXT = {
 
 const DECODE_FLAG_TEXT = {
   gen_above_buy: "The generation charge you entered is higher than your average import price. Check that 'Variable charges' is the subtotal before the export credit.",
-  credit_exceeds_variable: 'The export credit is larger than the variable charges. Ask the utility whether the extra credit carries over on your bill. SCND does not model it.',
-  total_below_charges: 'Your total is lower than the sums here give. There may be a discount or a carried-over credit, or a number may be wrong. Recheck the bill.',
+  // Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7, credits "shall be banked, rolled-over and credited" to current and succeeding billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026).
+  credit_exceeds_variable: 'The export credit is larger than the variable charges. The extra is banked and taken off your next bill. Check that your next bill shows it brought forward.',
+  // A4 (Fred, 3 Dec 2026): discounts (lifeline, senior citizen, on some bills a Power Act reduction) are left out of the variable charges, so they lower "other".
+  total_below_charges: 'Your total is lower than the sums here give. A discount can do that (lifeline, senior citizen, or a Power Act reduction), and SCND counts discounts in "other". If your bill has one, this is expected. If not, recheck the numbers.',
+};
+
+// B3: the amber lines. Group = which field they sit under.
+const WARN_GROUP = { solar_high: 'solar', solar_low: 'solar', export_above_solar: 'sent', rate_unusual: 'rate', var_rate_unusual: 'var' };
+const WARN_TEXT = {
+  solar_high: (w) => `That is more than panels this size usually make in ${w.days} days. Check the dates and the number.`,
+  solar_low: (w) => `That is low for ${w.days} days. Was the system off, or is this a different period?`,
+  export_above_solar: () => 'You cannot send more than the panels made. Check which number is which.',
+  rate_unusual: () => 'That rate looks unusual. Check whether it is per kWh or the peso total.',
+  var_rate_unusual: (w, fmt) => `That works out to ₱${fmt(w.rate, 2)} per kWh. Check the charges you added up.`,
 };
 
 const HYBRID_FLAG_TEXT = {
@@ -87,7 +99,7 @@ let nextId = 1;
 // outside Alpine's reactive state on purpose, so filling it never triggers a re-render. It is built from `raw`, the
 // plain object Alpine wraps (see Alpine.data below): Alpine.raw() cannot reach it, because methods run with `this` set to
 // a merged scope proxy rather than the reactive object.
-const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', open: true });
+const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', creditBill: '', appExportKwh: '', open: true, openBill: true, settled: false, chk: false });
 
 document.addEventListener('alpine:init', () => {
   document.getElementById('boot')?.remove();   // the "Loading" fallback in index.html (audit M-11); only a failed start leaves it showing
@@ -265,7 +277,7 @@ document.addEventListener('alpine:init', () => {
     async applyLoaded(r, { kept = false } = {}) {
       this.place = r.setup.place;
       this.s = { ...this.s, ...r.setup };
-      this.bills = r.bills.length ? r.bills.map((b, k, all) => ({ ...b, id: nextId++, open: k === all.length - 1 })) : [newBill()];
+      this.bills = r.bills.length ? r.bills.map((b, k, all) => ({ ...b, id: nextId++, open: k === all.length - 1, openBill: k === all.length - 1, settled: true })) : [newBill()];
       this.example = false; this.savedOnce = true;
       this.resetWeather();
       this.ready = false; this.showSheet = false;
@@ -323,7 +335,7 @@ document.addEventListener('alpine:init', () => {
       const cum = this.cumulative, perDay = this.promisedPerDay;
       const payback = perDay && cum.length ? { saved: cum[cum.length - 1].saved, promised: perDay * cum[cum.length - 1].day, days: cum[cum.length - 1].day } : null;
       const f = findings({
-        payback, creditLeftOut: this.creditLeftOut, promise: this.quote?.impliedPr != null ? { kwhYear: this.quote.promised, impliedPr: this.quote.impliedPr } : null, degradation: this.degradationResult, efficiency: this.efficiencyTrend,
+        payback, creditBanked: this.creditBanked, promise: this.quote?.impliedPr != null ? { kwhYear: this.quote.promised, impliedPr: this.quote.impliedPr } : null, degradation: this.degradationResult, efficiency: this.efficiencyTrend,
         bills: rows.map(({ b, r }) => ({
           start: b.start, end: b.end, period: this.fmtRange(b.start, b.end), pr: r.pr, band: r.band, basis: r.basis, redRaised: this.redRaised(b), actualKwh: num(b.inverterKwh),
           expectedKwh: r.expectedKwh, weather: r.weather, flags: r.flags, savings: r.savings, hybridFlags: r.hybrid?.flags ?? [],
@@ -458,7 +470,7 @@ document.addEventListener('alpine:init', () => {
     needsSavings(b) {
       const r = this.result(b); if (!r || r.pr === null || r.savings !== null) return [];
       const fields = [['importKwh', 'bought from the grid'], ['exportKwh', 'sent to the grid'],
-        ...(b.chargeUnit === 'rate' ? [['genRate', 'generation charge'], ['varRate', 'variable charges']] : [['genAmount', 'generation charge'], ['varCharges', 'variable charges']]),
+        ...(b.chargeUnit === 'rate' ? [['genRate', 'export credit rate'], ['varRate', 'variable charges']] : [['genAmount', 'generation charge'], ['varCharges', 'variable charges']]),
         ...(this.s.hybrid ? [['chargeKwh', 'battery charged'], ['dischargeKwh', 'battery discharged']] : [])];
       return fields.filter(([k]) => !Number.isFinite(num(b[k]))).map(([, label]) => label);
     },
@@ -545,7 +557,7 @@ document.addEventListener('alpine:init', () => {
       this.s = { ...this.s, ...ex.setup };
       await this.continueSetup();
       if (!this.ready) return;
-      this.bills = exampleBills(kind, { climate: this.climate }).map((b) => ({ ...newBill(), ...b, open: false }));
+      this.bills = exampleBills(kind, { climate: this.climate }).map((b) => ({ ...newBill(), ...b, open: false, openBill: false, settled: true }));
       this.example = kind; this.savedOnce = false;
       this.resetWeather();
       this.$nextTick(() => this.focusBill(0, '.bill-title h3'));
@@ -565,7 +577,7 @@ document.addEventListener('alpine:init', () => {
     // The new bill lands at the bottom of the list: bring it into view and put the cursor in its first date, so the
     // owner sees it appear (scrolling to the end of the list left it above the screen on phones).
     addBill() {
-      this.bills.forEach((x) => { x.open = false; });
+      this.bills.forEach((x) => { x.open = false; x.openBill = false; });
       // Dates run on from the last bill and the generation charge usually repeats: prefill both, owner can change them.
       const prev = this.bills[this.bills.length - 1], nb = newBill();
       if (prev?.end) nb.start = prev.end;
@@ -573,7 +585,8 @@ document.addEventListener('alpine:init', () => {
       if (String(prev?.genRate ?? '').trim() !== '') nb.genRate = prev.genRate;
       nb.prefill = { start: nb.start, genRate: nb.genRate };
       this.bills.push(nb);
-      this.$nextTick(() => this.focusBill(this.bills.length - 1, 'input[type=date]'));
+      // The start date runs on from the last bill, so the cursor goes to the end date (B4, Fred, 3 Dec 2026).
+      this.$nextTick(() => this.focusBill(this.bills.length - 1, nb.start ? 'input[x-model="b.end"]' : 'input[type=date]'));
     },
     focusBill(i, sel) {
       const a = document.querySelectorAll('#bills article.card')[i]; if (!a) return;
@@ -673,6 +686,25 @@ document.addEventListener('alpine:init', () => {
     get batteryTotal() { return this.memo('batteryTotal', () => this.computeBatteryTotal()); },
     computeBatteryTotal() { return engine.batteryTotalFor({ setup: this.s, bills: this.bills, resultOf: (b) => this.result(b) }); },
 
+    // B2 (Fred, 3 Dec 2026): once a bill has its first answer, "Numbers for this period" folds so the dial is on screen. Done when the
+    // focus leaves the group (focusout), never while typing: the first digit of the solar kWh already gives a PR.
+    settle(b, ev) {
+      // Only when focus leaves the group: tabbing from the solar kWh to the next field must not make that field vanish.
+      if (ev?.currentTarget?.contains(ev.relatedTarget)) return;
+      // A wrong-looking figure keeps the form open, so the owner sees the amber line and can fix the number.
+      if (b.settled || this.result(b)?.pr == null || this.result(b).band === 'check' || this.warnings(b).length) return;
+      b.settled = true; b.open = false;
+    },
+    // B3 (Fred, 3 Dec 2026): soft sanity lines under the field, after the owner leaves it (b.chk), never blocking. Bounds: calc.entryWarnings.
+    warnings(b) {
+      const days = b.start && b.end ? (Date.parse(b.end) - Date.parse(b.start)) / 86400000 : NaN, ch = this.charges(b);
+      return calc.entryWarnings({ kWp: num(this.s.kWp), days, solarKwh: num(b.inverterKwh), exportKwh: num(b.exportKwh), hybrid: !!this.s.hybrid, exportRate: ch.genRate, importKwh: num(b.importKwh), varCharges: ch.varCharges });
+    },
+    warnText(b, group) {
+      if (!b.chk) return '';
+      const w = this.warnings(b).find((x) => WARN_GROUP[x.id] === group);
+      return w ? WARN_TEXT[w.id](w, this.fmt) : '';
+    },
     // A missing month before this bill (calc.billGaps): shown on the later bill and on the sheet.
     get gaps() { return this.memo('gaps', () => this.computeGaps()); },
     computeGaps() { return calc.billGaps(this.bills); },
@@ -683,9 +715,39 @@ document.addEventListener('alpine:init', () => {
 
     num,
     listAnd: (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]),
-    decode(b) {
-      const v = { importKwh: num(b.importKwh), exportKwh: num(b.exportKwh), ...this.charges(b), total: num(b.total) };
-      return Object.values(v).every(Number.isFinite) ? calc.billDecode(v) : null;
+    decode(b) { return engine.decodeOf(b, this.result(b)); },
+    // C1 to C4 (Fred, 3 Dec 2026): "why your bill is not what you were told", in the owner's own numbers. Shown on the first and
+    // the latest answered bill. Figures: engine.expectationGap (energySplit, savings and billDecode).
+    expectCard(b, i) {
+      // Reads ver.fold only (like foldable), so a keystroke in one bill does not re-render every bill's card.
+      this.ver.fold; const last = (model ??= raw.buildModel()).lastAnswered;
+      if (i !== this.firstAnswered && i !== last) return null;
+      const g = engine.expectationGap({ bill: b, bills: this.bills, resultOf: (x) => this.result(x) });
+      if (!g) return null;
+      const r = this.result(b), p = (v, d = 2) => '₱' + this.fmt(v, d), lines = [];
+      lines.push(`Each kWh your house used straight from the panels saved about ${p(g.rImport)}.`);
+      if (Number.isFinite(g.rExport)) lines.push(`Each kWh you sent to the grid earned ${p(g.rExport)}.`);
+      if (Number.isFinite(g.other) && g.other >= 0) lines.push(`${p(g.other)} of this bill does not change with solar (fixed charges and taxes).`);
+      const m = g.moved, moved = !m ? '' : m.key === 'other' ? `Since your last bill, the part that does not change with solar moved most (${p(m.from)} to ${p(m.to)}).`
+        : `Since your last bill, ${m.key === 'rImport' ? 'what a kWh from the panels saved' : 'what a kWh sent earned'} moved most (${p(m.from)} to ${p(m.to)} per kWh).`;
+      // C2: the installer's promise against the pace so far. Marked early until a year of bills (PAYBACK_MIN_DAYS).
+      const t = i === last ? this.paybackStats : null;
+      const promise = t && t.years !== null && t.promisedYears ? `At your pace, payback is about ${this.fmt(t.years, 1)} years, against the ${this.fmt(t.promisedYears, 1)} you were quoted.` : '';
+      // C3: more than SELF_USE_NUDGE_EXPORT_SHARE of the solar went to the grid.
+      const n = calc.selfUseNudge({ g: num(b.inverterKwh), x: num(b.exportKwh), rImport: r.rImport, rExport: g.rExport });
+      const nudge = n ? `Moving laundry, water heating or aircon pre-cooling into daytime is worth about ${p(n.shift)} for every kWh you move.` : '';
+      return { lines, moved, promise, early: promise && t.early ? this.earlyTag : '', nudge };
+    },
+    // C4: the app's export and the bill's export differ by more than APP_BILL_GAP_SHARE.
+    appGap(b) {
+      const g = calc.appBillGap({ appKwh: num(b.appExportKwh), billKwh: num(b.exportKwh) });
+      return g ? `Your app says ${this.fmt(g.appKwh, 0)} kWh went to the grid and your bill says ${this.fmt(g.billKwh, 0)} kWh. Two meters rarely agree exactly, but this gap is worth a look.` : '';
+    },
+    // Step 3 of the decoder: variable charges, less this bill's export credit and any credit carried in (A1).
+    afterCreditText(b) {
+      const d = this.decode(b); if (!d) return '';
+      const inn = d.creditIn > 0 ? ' minus ₱' + this.fmt(d.creditIn, 2) + ' carried in' : '';
+      return '₱' + this.fmt(this.charges(b).varCharges, 2) + ' minus ₱' + this.fmt(d.exportCredit, 2) + inn + ' is ₱' + this.fmt(d.afterCredit, 2) + '.';
     },
     decodeFlagText: (f) => DECODE_FLAG_TEXT[f],
     weatherInferredText: (w) => w.source === 'nasa'
@@ -739,9 +801,9 @@ document.addEventListener('alpine:init', () => {
     // Points on the savings curve, oldest bill first. day = days since the first reading date.
     get cumulative() { return this.memo('cumulative', () => this.computeCumulative()); },
     computeCumulative() { return engine.cumulativeSavings(this.bills, (b) => this.result(b)); },
-    // Export credit left out of savings by the variable-charges cap, summed over bills with savings (audit M-3).
-    get creditLeftOut() { return this.memo('creditLeftOut', () => this.computeCreditLeftOut()); },
-    computeCreditLeftOut() { return engine.creditLeftOut(this.bills, (b) => this.result(b)); },
+    // Export credit earned but not yet used on a bill: banked for the next one (A1, Fred, 3 Dec 2026).
+    get creditBanked() { return this.memo('creditBanked', () => this.computeCreditBanked()); },
+    computeCreditBanked() { return engine.creditBanked(this.bills, (b) => this.result(b)); },
     // The savings curve and the chart's date axis start on the same bill: the first one with savings (ticket #44; the
     // axis used to start on the first bill with a date, so a bill without bill numbers shifted every date label).
     get startDate() { return this.memo('startDate', () => this.computeStartDate()); },

@@ -100,9 +100,65 @@ test('engine golden: payback pace, promised line and the early-season tag', () =
   assert.equal(e.paybackStats({ setup: ps, cumulative: [], bills, resultOf, minDays: 360 }), null);
 });
 
-test('engine golden: export credit above the variable charges is summed as left out', () => {
-  const b = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200 }), m = run([b]);
-  near(e.creditLeftOut([b], (x) => m.results.get(x.id)), 500 * 9.7 - 1200, 1e-6);
+// A1 worked example through the engine: 500 kWh sent at 9.70 (2,910 per 300 kWh bought is 9.70) against 1,200 of variable charges.
+const creditBills = (extra = {}) => [
+  bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200 }),
+  bill('2026-04-01', '2026-05-01', 0.8, { exportKwh: 200, genAmount: 2910, varCharges: 4000, ...extra[1] }),
+  bill('2026-05-21', '2026-06-21', 0.8, { exportKwh: 300, genAmount: 2910, varCharges: 3000, ...extra[2] }),
+];
+test('engine golden (A1): credit rolls over, is counted once, and the unused rest shows as banked', () => {
+  const bills = creditBills().slice(0, 2), m = run(bills), r = (x) => m.results.get(x.id);
+  near(r(bills[0]).credit.carriedOut, 500 * 9.7 - 1200); near(r(bills[1]).credit.carriedIn, 3650); near(r(bills[1]).credit.carriedOut, 1590);
+  near(r(bills[1]).savings, r(bills[1]).split.selfConsumed * 4000 / 300 + 4000);
+  near(e.creditBanked(bills, r), 1590);
+  const cum = e.cumulativeSavings(bills, r);
+  near(cum[1].saved, r(bills[0]).savings + r(bills[1]).savings + 1590);   // banked credit counts in saved so far
+  const ps = { ...setup, cost: 100000, promisedYears: 5 }, t = e.paybackStats({ setup: ps, cumulative: cum, bills, resultOf: r, minDays: 360 });
+  near(t.banked, 1590); near(t.saved, cum[1].saved);
+});
+test('engine edge (A1): after a gap the carry-in is unknown unless the owner types it; the banked line follows the latest bill', () => {
+  const bills = creditBills(), m = run(bills), r = (x) => m.results.get(x.id);
+  assert.equal(r(bills[2]).credit.carryUnknown, true); near(r(bills[2]).credit.carriedIn, 0); near(e.creditBanked(bills, r), 0);
+  const typed = creditBills({ 2: { creditIn: 1590 } }), mt = run(typed), rt = (x) => mt.results.get(x.id);
+  assert.equal(rt(typed[2]).credit.carryUnknown, false); near(e.creditBanked(typed, rt), 1500);
+});
+test('engine edge (A1): a bill typed with a carry-in that differs from the worked-out one carries the mismatch', () => {
+  const bills = creditBills({ 1: { creditIn: 2000 } }), m = run(bills), r = (x) => m.results.get(x.id);
+  assert.deepEqual(r(bills[1]).credit.mismatch, { entered: 2000, expected: 3650 }); near(r(bills[1]).credit.carriedIn, 2000);
+  const same = creditBills({ 1: { creditIn: 3650 } }), ms = run(same);
+  assert.equal(ms.results.get(same[1].id).credit.mismatch, null);
+});
+test('engine edge (A1): a bill with no credit data on its own has no credit and no savings; an older save without the field is the same as blank', () => {
+  const b = bill('2026-03-01', '2026-04-01', 0.8, { money: false }), r = run([b]).results.get(b.id);
+  assert.equal(r.credit, undefined); assert.equal(r.savings, null);
+  const old = bill('2026-03-01', '2026-04-01', 0.8), m = run([old]).results.get(old.id);
+  assert.ok(m.savings > 0); assert.equal(m.credit.carryUnknown, false);
+});
+
+test('engine golden (A2): the credit the bill printed is used as earned; a mismatch is reported; blank is today\'s behaviour', () => {
+  const same = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: 4850 }), ms = run([same]).results.get(same.id);
+  assert.equal(ms.creditMismatch, null); near(ms.credit.earned, 4850);
+  const off = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: -4400 }), mo = run([off]).results.get(off.id);   // a minus sign is read as the amount
+  assert.deepEqual(mo.creditMismatch, { printed: 4400, worked: 4850, rate: 9.7, x: 500 }); near(mo.credit.earned, 4400); near(mo.credit.carriedOut, 3200);
+  const blank = bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 500, genAmount: 2910, varCharges: 1200, creditBill: '' }), mb = run([blank]).results.get(blank.id);
+  assert.equal(mb.creditMismatch, null); near(mb.credit.earned, 4850); assert.deepEqual(mb.errors, []);
+});
+
+test('engine golden (C1): the three figures come from the bill, and the one that moved most is named', () => {
+  const bills = [bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 100, genAmount: 2910, varCharges: 3600, total: 3000 }), bill('2026-04-01', '2026-05-01', 0.8, { exportKwh: 100, genAmount: 2910, varCharges: 3600, total: 3400 })];
+  const m = run(bills), resultOf = (x) => m.results.get(x.id);
+  const first = e.expectationGap({ bill: bills[0], bills, resultOf }), second = e.expectationGap({ bill: bills[1], bills, resultOf });
+  near(first.rImport, 12); near(first.rExport, 9.7);
+  near(first.other, 3000 - (3600 - 970)); assert.equal(first.moved, null);          // no bill before it
+  assert.equal(second.moved.key, 'other'); near(second.moved.from, 3000 - 2630); near(second.moved.to, 3400 - 2630);
+});
+test('engine edge (C1): without the total there is no "other"; without savings there is no card; after a gap nothing moved', () => {
+  const b = bill('2026-03-01', '2026-04-01', 0.8, { total: '' }), m = run([b]);
+  assert.ok(Number.isNaN(e.expectationGap({ bill: b, bills: [b], resultOf: (x) => m.results.get(x.id) }).other));
+  const n = bill('2026-03-01', '2026-04-01', 0.8, { money: false }), mn = run([n]);
+  assert.equal(e.expectationGap({ bill: n, bills: [n], resultOf: (x) => mn.results.get(x.id) }), null);
+  const g = [bill('2026-03-01', '2026-04-01', 0.8), bill('2026-05-01', '2026-06-01', 0.8, { total: 3000 })], mg = run(g);
+  assert.equal(e.expectationGap({ bill: g[1], bills: g, resultOf: (x) => mg.results.get(x.id) }).moved, null);
 });
 
 test('engine golden: battery total and efficiency trend are hybrid only', () => {

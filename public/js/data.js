@@ -10,7 +10,10 @@ const MAX_BILLS = 60;
 // promisedKwhYear: the installer's promised yearly kWh, for the quote check (ticket #49). Older files without it load as blank.
 const SETUP_NUM = ['lat', 'lon', 'kWp', 'acKw', 'tilt', 'azimuth', 'cost', 'promisedYears', 'warrantyPct', 'batteryCost', 'promisedKwhYear'];
 const SETUP_BOOL = ['hybrid', 'netMetering'];
-const BILL_NUM = ['inverterKwh', 'importKwh', 'exportKwh', 'genRate', 'genAmount', 'varRate', 'varCharges', 'total', 'outageHours', 'chargeKwh', 'dischargeKwh', 'homeLoadKwh'];
+const BILL_NUM = ['inverterKwh', 'importKwh', 'exportKwh', 'genRate', 'genAmount', 'varRate', 'varCharges', 'total', 'outageHours', 'chargeKwh', 'dischargeKwh', 'homeLoadKwh', 'creditIn', 'creditBill', 'appExportKwh'];
+// creditIn: credit carried from the last bill, pesos (A1, 3 Dec 2026). creditBill: the export credit the bill printed, pesos (A2).
+// appExportKwh: the export the inverter app shows, kWh (C4). All three optional; older files have none and load them blank. The bill prints the credit as a negative line, so a minus sign typed
+// there is kept as the amount (serialize).
 const BILL_DATE = ['start', 'end'];
 
 const isBlank = (v) => v === '' || v === null || v === undefined;
@@ -27,7 +30,7 @@ export function serialize(setup, bills, savedOn = new Date()) {
   const b = bills.map((x) => {
     const o = {};
     for (const k of BILL_DATE) o[k] = x[k] || '';
-    for (const k of BILL_NUM) o[k] = isBlank(x[k]) ? '' : Number(x[k]);
+    for (const k of BILL_NUM) o[k] = isBlank(x[k]) ? '' : k === 'creditBill' ? Math.abs(Number(x[k])) : Number(x[k]);
     o.chargeUnit = x.chargeUnit === 'rate' ? 'rate' : 'amount';
     return o;
   });
