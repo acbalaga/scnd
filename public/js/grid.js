@@ -44,3 +44,20 @@ export const LOW_DIFFUSE_FRACTION = 0.3;
 export function isLowDiffuse(point) {
   return point.ghi.some((g, m) => point.dif[m] / g < LOW_DIFFUSE_FRACTION);
 }
+
+// Cell-edge caution (task 24, T3; Fred, 3 Dec 2026). NASA POWER sun data is natively 1 degree, with cell centres on the half
+// degrees, so cell edges are the whole degrees (docs/NEXT.md P0-2, 14 Nov 2026). Manila sat on one (121.0 E) and read 10 to 23%
+// too sunny from October to March against Global Solar Atlas until the inland cell was used. Other places this close to an edge
+// are unchecked, so the app asks the owner to read the sun-based numbers with care. Distance is Manila's (0.0) plus the 0.1
+// degree the app rounds a location to. Iloilo (0.3 from its nearest edge) is not caught: widening the distance to reach it
+// would flag about 84% of the country.
+export const CELL_EDGE_NEAR = 0.1;
+// Metro Manila, already checked against Global Solar Atlas within 5% in every month (P0-2): no caution there.
+const GSA_CHECKED = [{ latMin: 14.4, latMax: 14.8, lonMin: 120.9, lonMax: 121.1 }];
+
+export function isNearCellEdge(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+  if (GSA_CHECKED.some((b) => lat >= b.latMin && lat <= b.latMax && lon >= b.lonMin && lon <= b.lonMax)) return false;
+  const toEdge = (v) => Math.abs(v - Math.round(v));
+  return Math.min(toEdge(lat), toEdge(lon)) <= CELL_EDGE_NEAR + 1e-9;
+}

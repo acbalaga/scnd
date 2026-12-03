@@ -203,6 +203,9 @@
     </div>
 
     <div class="flag" x-show="ready && lowDiffuse"><strong>Read this location with care.</strong> Sun here is very clear from February to April, and the data source tends to read low in the dry months. Treat the dry-season expected yield as a range, not a single number.</div>
+    <!-- Source: NASA POWER sun data is natively 1 degree; Metro Manila sat on a cell edge and read 10 to 23% too sunny from Oct to Mar
+         against Global Solar Atlas until fixed (docs/NEXT.md P0-2, 14 Nov 2026). Other edge locations are unchecked (Fred, 3 Dec 2026). -->
+    <div class="flag" role="status" x-show="ready && edgeCaution"><strong>Read this location with care.</strong> It sits close to the edge of one of the 1° squares the sun data comes in. Squares can differ by 10% or more, so expected output and PR here may read high or low. Treat them as a range until a closer check is possible.</div>
     <div class="flag" x-show="ready && clipping"><strong>Panels are much bigger than the inverter (DC/AC above 1.3).</strong> On sunny days the inverter caps output, so a lower PR in bright months can be normal.</div>
   </section>
 

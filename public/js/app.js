@@ -2,7 +2,7 @@
 // Nothing is sent anywhere. Sun data comes from public/data/ph-grid.json (static file).
 import * as calc from './calc.js';
 import * as engine from './engine.js';
-import { loadGrid, lookup, isLowDiffuse } from './grid.js';
+import { loadGrid, lookup, isLowDiffuse, isNearCellEdge } from './grid.js';
 import { fetchSatellite, fetchNasa, SOURCE_LABELS } from './weather.js';
 import { serialize, parse, keptText, restoreKept, STORAGE_KEY, MAX_BYTES } from './data.js';
 import { EXAMPLES, exampleBills } from './examples.js';
@@ -115,6 +115,7 @@ document.addEventListener('alpine:init', () => {
     setupError: '',
     climate: null,
     lowDiffuse: false,
+    edgeCaution: false,
     bills: [newBill()],
     // Actual-month weather, fetched only when the user clicks. status: idle | loading | done | failed (no source usable).
     fileMessage: '',
@@ -213,6 +214,8 @@ document.addEventListener('alpine:init', () => {
       if (!this.climate) { this.setupError = 'That point is outside our Philippines sun data. Check the latitude and longitude.'; return; }
       // Sun data reads low in very clear dry months (README "Spike 2 result", 29 Sep 2026): show a caveat.
       this.lowDiffuse = isLowDiffuse(this.climate);
+      // Near a 1 degree edge of NASA's sun cells (grid.js isNearCellEdge, task 24 T3, Fred 3 Dec 2026): same caution style.
+      this.edgeCaution = isNearCellEdge(s.lat, s.lon);
       this.setupError = '';
       // A hybrid needs battery numbers on every bill: open the bills that lack them so the owner sees the fields.
       if (s.hybrid) this.bills.forEach((b) => { if (!Number.isFinite(num(b.chargeKwh)) || !Number.isFinite(num(b.dischargeKwh))) b.open = true; });
@@ -569,7 +572,7 @@ document.addEventListener('alpine:init', () => {
       this.example = false; this.ready = false; this.setupOpen = true; this.started = true; this.place = '';
       setTimeout(() => { this.scrollTo('setup'); document.querySelector('[x-ref=fPlace]')?.focus({ preventScroll: true }); }, 50);
       this.s = { lat: '', lon: '', kWp: '', acKw: '', tilt: 10, azimuth: 0, commissioned: '', hybrid: false, netMetering: false, cost: '', promisedYears: '', warrantyPct: '', batteryCost: '', promisedKwhYear: '' };
-      this.bills = [newBill()]; this.climate = null; this.lowDiffuse = false;
+      this.bills = [newBill()]; this.climate = null; this.lowDiffuse = false; this.edgeCaution = false;
       this.resetWeather();
       this.savedSnap = this.snap();   // a fresh start has nothing to lose
     },
