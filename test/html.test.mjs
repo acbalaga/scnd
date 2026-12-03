@@ -88,7 +88,8 @@ test('guides: each page has a title, description, matching canonical and only th
     assert.match(g, /<title>[^<]+ \| SCND<\/title>/, f);
     assert.match(g, /<meta name="description" content="[^"]{60,}">/, f);
     assert.ok(g.includes(`<link rel="canonical" href="https://myscnd.app/guide/${slug}">`), f);
-    const scripts = g.match(/<script[\s\S]*?<\/script>/g) ?? [];
+    // A JSON-LD block is data, not script (T4, task 24): the browser never runs it, so the CSP needs no hash for it.
+    const scripts = (g.match(/<script[\s\S]*?<\/script>/g) ?? []).filter((x) => !x.startsWith('<script type="application/ld+json">'));
     assert.deepEqual(scripts, [themeLine], f);
     assert.ok(!g.includes('—'), `${f} has an em dash`);
     assert.equal((g.match(/<h1>/g) ?? []).length, 1, f);
@@ -154,4 +155,38 @@ test('html (C): the expectation card is under the dial and the app-vs-bill link 
   assert.ok(dial > 0 && dial < card && card < nums);
   assert.match(html, /x-show="appGap\(b\)"[^\n]*href="\/guide\/app-vs-bill"/);
   assert.doesNotMatch(html, /class="why" aria-label/);   // .why is the landing paragraph's class
+});
+
+// T4a (task 24, Fred, 3 Dec 2026): structured data for search. WebApplication on the home page, Article on each guide.
+// Free, Philippines, English. No ratings or reviews (nothing here is measured, and a made-up rating would be false).
+const ldBlocks = (page) => [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+test('json-ld: the home page has one WebApplication that is free, for the Philippines, in English, with no ratings', () => {
+  const blocks = ldBlocks(html);
+  assert.equal(blocks.length, 1);
+  const ld = blocks[0];
+  assert.equal(ld['@context'], 'https://schema.org');
+  assert.equal(ld['@type'], 'WebApplication');
+  assert.equal(ld.url, 'https://myscnd.app/');
+  assert.ok(html.match(/<title>([^<]+)<\/title>/)[1].startsWith(ld.name), 'name is the start of the page title');
+  assert.equal(ld.inLanguage, 'en');
+  assert.equal(ld.isAccessibleForFree, true);
+  assert.equal(ld.offers.price, '0');
+  assert.equal(ld.areaServed.name, 'Philippines');
+  assert.equal(ld.description, meta('name', 'description'));
+  for (const k of ['aggregateRating', 'review', 'ratingValue']) assert.ok(!JSON.stringify(ld).includes(k), k);
+});
+test('json-ld: each guide has one Article whose headline is the page title and whose url is the canonical', () => {
+  for (const f of guides) {
+    const g = readFileSync(new URL(f, guideDir), 'utf8'), slug = f.replace(/\.html$/, '');
+    const blocks = ldBlocks(g);
+    assert.equal(blocks.length, 1, f);
+    const ld = blocks[0];
+    assert.equal(ld['@type'], 'Article', f);
+    assert.equal(ld.headline, g.match(/<title>([^<]+) \| SCND<\/title>/)[1], f);
+    assert.equal(ld.mainEntityOfPage, `https://myscnd.app/guide/${slug}`, f);
+    assert.equal(ld.inLanguage, 'en', f);
+    assert.match(ld.datePublished, /^\d{4}-\d{2}-\d{2}$/, f);
+    assert.equal(ld.description, g.match(/<meta name="description" content="([^"]+)">/)[1], f);
+    assert.ok(!JSON.stringify(ld).includes('—'), f);
+  }
 });
