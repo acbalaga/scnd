@@ -53,7 +53,8 @@ const DECODE_FLAG_TEXT = {
   gen_above_buy: "The generation charge you entered is higher than your average import price. Check that 'Variable charges' is the subtotal before the export credit.",
   // Carry-over: ERC Resolution No. 15, Series of 2025 (27 Aug 2025), Sec. 18 and amended NMA Sec. 7, credits "shall be banked, rolled-over and credited" to current and succeeding billing periods. Meralco net-metering FAQ Q12 (read 3 Dec 2026).
   credit_exceeds_variable: 'The export credit is larger than the variable charges. The extra is banked and taken off your next bill. Check that your next bill shows it brought forward.',
-  total_below_charges: 'Your total is lower than the sums here give. There may be a discount or a carried-over credit, or a number may be wrong. Recheck the bill.',
+  // A4 (Fred, 3 Dec 2026): discounts (lifeline, senior citizen, on some bills a Power Act reduction) are left out of the variable charges, so they lower "other".
+  total_below_charges: 'Your total is lower than the sums here give. A discount can do that (lifeline, senior citizen, or a Power Act reduction), and SCND counts discounts in "other". If your bill has one, this is expected. If not, recheck the numbers.',
 };
 
 const HYBRID_FLAG_TEXT = {

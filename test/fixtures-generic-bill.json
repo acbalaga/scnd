@@ -1,0 +1,35 @@
+{
+  "_note": "A made-up net-metered bill. Not any utility's. The numbers add up on purpose. The illustration in public/guide/read-your-bill.html (D2) is drawn from these, and test/generic-bill.test.mjs checks both.",
+  "period": { "start": "2026-09-01", "end": "2026-10-01" },
+  "metering": {
+    "import": { "previous": 41820, "present": 42120, "multiplier": 1, "kwh": 300 },
+    "export": { "previous": 9010, "present": 9230, "multiplier": 1, "kwh": 220 }
+  },
+  "solarKwhFromInverterApp": 520,
+  "variable": [
+    { "label": "Generation", "perKwh": 6.80, "amount": 2040.00 },
+    { "label": "Transmission", "perKwh": 1.10, "amount": 330.00 },
+    { "label": "System loss", "perKwh": 0.55, "amount": 165.00, "vat": false },
+    { "label": "Distribution (per kWh part)", "perKwh": 1.40, "amount": 420.00 },
+    { "label": "Universal charges", "perKwh": 0.45, "amount": 135.00 },
+    { "label": "FIT-All (renewable)", "perKwh": 0.13, "amount": 39.00 },
+    { "label": "VAT on the lines above", "rate": 0.12, "amount": 355.68 }
+  ],
+  "variableTotal": 3484.68,
+  "fixed": [
+    { "label": "Supply charge", "amount": 85.00 },
+    { "label": "Metering charge", "amount": 24.00 },
+    { "label": "Local franchise tax", "amount": 18.50 }
+  ],
+  "fixedTotal": 127.50,
+  "netMetering": {
+    "exportKwh": 220,
+    "exportCreditRate": 6.80,
+    "exportCredit": -1496.00,
+    "creditBroughtForward": 120.00,
+    "creditCarriedToNext": 0.00
+  },
+  "currentCharges": 1996.18,
+  "unpaidEarlierBills": 1850.00,
+  "totalAmountDue": 3846.18
+}
