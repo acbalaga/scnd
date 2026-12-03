@@ -25,16 +25,19 @@ test('html: tip and feedback links are plain, hardened, and driven by constants'
   assert.match(app, /const PAYEE_NAME = '/);
   assert.match(app, /const FEEDBACK_URL = '/);
   const anchors = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
-  assert.ok(anchors.length >= 3, 'feedback and two Ko-fi links');
+  assert.ok(anchors.length >= 2, 'feedback and the tip-box Ko-fi link');
   for (const a of anchors) assert.match(a, /rel="noopener noreferrer"/);
   for (const a of anchors.filter((x) => /kofiHref|feedbackHref/.test(x))) assert.match(a, /x-show="(kofiHref|feedbackHref)( && [^"]+)?"/);
   assert.doesNotMatch(html, /ko-fi\.com\/widget|storage\.ko-fi|<iframe/i);
 });
 
-test('html: the footer Ko-fi link hides while the tip box shows, so only one Ko-fi link is on screen', () => {
+// Fred, 3 Dec 2026: ask for tips only after the owner has their result, never on the landing page or in the footer.
+test('html: the only Ko-fi link is in the tip box after the findings sheet, none in the footer or before it', () => {
   const foot = html.slice(html.indexOf('<footer class="foot">'));
+  assert.doesNotMatch(foot, /kofiHref|Ko-fi</);
+  assert.equal([...html.matchAll(/:href="kofiHref"/g)].length, 1);
+  assert.ok(html.indexOf(':href="kofiHref"') > html.indexOf('id="findings"'));
   assert.match(html, /class="card tipjar" x-show="showSheet && sheet"/);
-  assert.match(foot, /<a :href="kofiHref" x-show="kofiHref && !\(showSheet && sheet\)"/);
 });
 
 test('html: the tip block sits after the findings sheet, so it never shows on landing or above the results', () => {
