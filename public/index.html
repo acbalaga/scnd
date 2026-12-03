@@ -88,6 +88,8 @@
     <h1 :class="{ 'sr-only': ready }" x-text="ready ? 'SCND: your solar check' : 'Is your solar doing its job?'">Is your solar doing its job?</h1>
     <p x-show="!ready">Check your rooftop system against your own bill. Free, and your bills and kWh stay in this browser.</p>
     <p class="need" x-show="!ready"><b>You need:</b> your latest electric bill, and the solar kWh for the same dates from your inverter app.</p>
+    <!-- Trust line (task 24, T5a, Fred 3 Dec 2026): statements about SCND itself, none about regulation, rates or programs. -->
+    <p class="need trust" x-show="!ready">Free, with no sign-up, no sales calls and no ties to any installer.</p>
     <div class="row" style="margin-top:12px" x-show="!ready">
       <button type="button" class="primary" @click="startSetup()">Check my system</button>
       <button type="button" @click="loadExample()">Try an example</button>
@@ -774,6 +776,7 @@
       <a href="/guide/performance-ratio">What PR means</a>
       <a href="/guide/method">How SCND works</a>
       <a href="/guide/solar-quote-check">Check a solar quote</a>
+      <a href="/guide/about">About SCND</a>
     </nav>
     <!-- Pre-launch audit H-5 (2 Oct 2026). Facts behind this copy: wrangler.jsonc (static assets only, no Worker script since
          14 Nov 2026, ticket #37, so no code of SCND's sees the IP), public/js/weather.js (the only outbound calls, location

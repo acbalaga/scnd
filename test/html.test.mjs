@@ -190,3 +190,22 @@ test('json-ld: each guide has one Article whose headline is the page title and w
     assert.ok(!JSON.stringify(ld).includes('—'), f);
   }
 });
+
+// T5 (task 24, Fred, 3 Dec 2026): a trust line on the landing and an About page.
+test('landing: one plain trust line sits right after "You need"', () => {
+  assert.match(html, /<p class="need"[^>]*><b>You need:<\/b>[^<]*<\/p>\s*(?:<!--[\s\S]*?-->\s*)?<p class="need trust"[^>]*>Free, with no sign-up, no sales calls and no ties to any installer\.<\/p>/);
+});
+test('about: the page exists in the guides set, is in every footer, the sitemap and the offline list, and names no employer or installer', () => {
+  const about = readFileSync(new URL('about.html', guideDir), 'utf8');
+  const footers = [html, ...guides.map((f) => readFileSync(new URL(f, guideDir), 'utf8'))];
+  for (const [i, page] of footers.entries()) assert.ok(page.includes('<a href="/guide/about">About SCND</a>'), `footer link on page ${i}`);
+  assert.ok(readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8').includes('<loc>https://myscnd.app/guide/about</loc>'));
+  assert.ok(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes('"/guide/about"'));
+  const text = about.replace(/<[^>]+>/g, ' ');
+  for (const word of ['employer', 'Meralco', 'Solar Philippines']) assert.ok(!text.includes(word), `about names ${word}`);
+  // The four things the ticket asks the page to say.
+  assert.match(about, /<h2>Who runs SCND<\/h2>/);
+  assert.match(about, /<h2>Why it exists<\/h2>/);
+  assert.match(about, /<h2>How it is paid for<\/h2>/);
+  assert.match(about, /<h2>What SCND will never do<\/h2>/);
+});
