@@ -568,3 +568,38 @@ export function entryWarnings({ kWp, days, solarKwh, exportKwh, hybrid, exportRa
   }
   return out;
 }
+
+// ---------- The expectation gap (C) ----------
+
+// Self-use nudge (C3, Fred, 3 Dec 2026): when more than this share of the solar kWh went to the grid, moving use into the
+// daytime is worth r_import - r_export per kWh moved. No appliance numbers are invented.
+export const SELF_USE_NUDGE_EXPORT_SHARE = 0.40;
+export function selfUseNudge({ g, x, rImport, rExport }) {
+  if (![g, x, rImport, rExport].every(Number.isFinite) || g <= 0 || x < 0) return null;
+  const shift = rImport - rExport;
+  return x / g > SELF_USE_NUDGE_EXPORT_SHARE && shift > 0 ? { exportShare: x / g, shift } : null;
+}
+
+// App vs bill (C4, Fred, 3 Dec 2026): the inverter app's export and the bill's export are read by different meters and
+// rarely match. When they differ by more than this share of the bill's figure, the app-vs-bill guide is linked.
+export const APP_BILL_GAP_SHARE = 0.10;
+export function appBillGap({ appKwh, billKwh }) {
+  if (![appKwh, billKwh].every(Number.isFinite) || appKwh < 0 || billKwh <= 0) return null;
+  const gap = (appKwh - billKwh) / billKwh;
+  return Math.abs(gap) > APP_BILL_GAP_SHARE ? { appKwh, billKwh, gapPct: gap * 100 } : null;
+}
+
+// Which of three figures moved most since the last bill (C1): the buying rate, the export credit rate, or the part of the
+// bill that does not change with solar ("other"). Relative change, so pesos and pesos per kWh compare. Each is
+// { rImport, rExport, other }. Returns { key, from, to } or null when there is nothing to compare or none moved by 0.5%.
+export function whatMoved(now, before) {
+  if (!now || !before) return null;
+  let best = null;
+  for (const key of ['rImport', 'rExport', 'other']) {
+    const a = before[key], b = now[key];
+    if (![a, b].every(Number.isFinite) || a <= 0) continue;
+    const change = Math.abs(b / a - 1);
+    if (change >= 0.005 && (!best || change > best.change)) best = { key, from: a, to: b, change };
+  }
+  return best ? { key: best.key, from: best.from, to: best.to } : null;
+}

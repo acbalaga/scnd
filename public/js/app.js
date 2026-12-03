@@ -99,7 +99,7 @@ let nextId = 1;
 // outside Alpine's reactive state on purpose, so filling it never triggers a re-render. It is built from `raw`, the
 // plain object Alpine wraps (see Alpine.data below): Alpine.raw() cannot reach it, because methods run with `this` set to
 // a merged scope proxy rather than the reactive object.
-const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', creditBill: '', open: true, openBill: true, settled: false, chk: false });
+const newBill = () => ({ id: nextId++, start: '', end: '', inverterKwh: '', importKwh: '', exportKwh: '', chargeUnit: 'amount', genRate: '', genAmount: '', varRate: '', varCharges: '', total: '', outageHours: '', chargeKwh: '', dischargeKwh: '', homeLoadKwh: '', creditIn: '', creditBill: '', appExportKwh: '', open: true, openBill: true, settled: false, chk: false });
 
 document.addEventListener('alpine:init', () => {
   document.getElementById('boot')?.remove();   // the "Loading" fallback in index.html (audit M-11); only a failed start leaves it showing
@@ -687,8 +687,10 @@ document.addEventListener('alpine:init', () => {
     computeBatteryTotal() { return engine.batteryTotalFor({ setup: this.s, bills: this.bills, resultOf: (b) => this.result(b) }); },
 
     // B2 (Fred, 3 Dec 2026): once a bill has its first answer, "Numbers for this period" folds so the dial is on screen. Done when the
-    // owner leaves a field (change), never while typing: the first digit of the solar kWh already gives a PR.
-    settle(b) {
+    // focus leaves the group (focusout), never while typing: the first digit of the solar kWh already gives a PR.
+    settle(b, ev) {
+      // Only when focus leaves the group: tabbing from the solar kWh to the next field must not make that field vanish.
+      if (ev?.currentTarget?.contains(ev.relatedTarget)) return;
       // A wrong-looking figure keeps the form open, so the owner sees the amber line and can fix the number.
       if (b.settled || this.result(b)?.pr == null || this.result(b).band === 'check' || this.warnings(b).length) return;
       b.settled = true; b.open = false;
@@ -713,10 +715,33 @@ document.addEventListener('alpine:init', () => {
 
     num,
     listAnd: (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]),
-    decode(b) {
-      const v = { importKwh: num(b.importKwh), exportKwh: num(b.exportKwh), ...this.charges(b), total: num(b.total) };
-      // Credit brought in from the last bill is taken off first, whether the owner typed it or SCND worked it out (A1).
-      return Object.values(v).every(Number.isFinite) ? calc.billDecode({ ...v, creditIn: this.result(b)?.credit?.carriedIn ?? 0, creditPrinted: Math.abs(num(b.creditBill)) }) : null;
+    decode(b) { return engine.decodeOf(b, this.result(b)); },
+    // C1 to C4 (Fred, 3 Dec 2026): "why your bill is not what you were told", in the owner's own numbers. Shown on the first and
+    // the latest answered bill. Figures: engine.expectationGap (energySplit, savings and billDecode).
+    expectCard(b, i) {
+      // Reads ver.fold only (like foldable), so a keystroke in one bill does not re-render every bill's card.
+      this.ver.fold; const last = (model ??= raw.buildModel()).lastAnswered;
+      if (i !== this.firstAnswered && i !== last) return null;
+      const g = engine.expectationGap({ bill: b, bills: this.bills, resultOf: (x) => this.result(x) });
+      if (!g) return null;
+      const r = this.result(b), p = (v, d = 2) => '₱' + this.fmt(v, d), lines = [];
+      lines.push(`Each kWh your house used straight from the panels saved about ${p(g.rImport)}.`);
+      if (Number.isFinite(g.rExport)) lines.push(`Each kWh you sent to the grid earned ${p(g.rExport)}.`);
+      if (Number.isFinite(g.other) && g.other >= 0) lines.push(`${p(g.other)} of this bill does not change with solar (fixed charges and taxes).`);
+      const m = g.moved, moved = !m ? '' : m.key === 'other' ? `Since your last bill, the part that does not change with solar moved most (${p(m.from)} to ${p(m.to)}).`
+        : `Since your last bill, ${m.key === 'rImport' ? 'what a kWh from the panels saved' : 'what a kWh sent earned'} moved most (${p(m.from)} to ${p(m.to)} per kWh).`;
+      // C2: the installer's promise against the pace so far. Marked early until a year of bills (PAYBACK_MIN_DAYS).
+      const t = i === last ? this.paybackStats : null;
+      const promise = t && t.years !== null && t.promisedYears ? `At your pace, payback is about ${this.fmt(t.years, 1)} years, against the ${this.fmt(t.promisedYears, 1)} you were quoted.` : '';
+      // C3: more than SELF_USE_NUDGE_EXPORT_SHARE of the solar went to the grid.
+      const n = calc.selfUseNudge({ g: num(b.inverterKwh), x: num(b.exportKwh), rImport: r.rImport, rExport: g.rExport });
+      const nudge = n ? `Moving laundry, water heating or aircon pre-cooling into daytime is worth about ${p(n.shift)} for every kWh you move.` : '';
+      return { lines, moved, promise, early: promise && t.early ? this.earlyTag : '', nudge };
+    },
+    // C4: the app's export and the bill's export differ by more than APP_BILL_GAP_SHARE.
+    appGap(b) {
+      const g = calc.appBillGap({ appKwh: num(b.appExportKwh), billKwh: num(b.exportKwh) });
+      return g ? `Your app says ${this.fmt(g.appKwh, 0)} kWh went to the grid and your bill says ${this.fmt(g.billKwh, 0)} kWh. Two meters rarely agree exactly, but this gap is worth a look.` : '';
     },
     // Step 3 of the decoder: variable charges, less this bill's export credit and any credit carried in (A1).
     afterCreditText(b) {

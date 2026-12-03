@@ -9,7 +9,7 @@ export const num = (v) => (v === '' || v === null || v === undefined ? NaN : Num
 // Bill number fields with the names the owner sees, for plain error messages.
 export const NUM_FIELDS = [['inverterKwh', 'solar produced'], ['chargeKwh', 'battery charged'], ['dischargeKwh', 'battery discharged'], ['homeLoadKwh', 'home load'],
   ['importKwh', 'bought from the grid'], ['exportKwh', 'sent to the grid'], ['genRate', 'generation charge'], ['genAmount', 'generation charge'], ['varRate', 'variable charges'], ['varCharges', 'variable charges'],
-  ['total', 'total amount due'], ['outageHours', 'outage hours'], ['creditIn', 'credit carried from the last bill'], ['creditBill', 'export credit on your bill']];
+  ['total', 'total amount due'], ['outageHours', 'outage hours'], ['creditIn', 'credit carried from the last bill'], ['creditBill', 'export credit on your bill'], ['appExportKwh', 'sent to the grid, in your app']];
 
 // Oldest first. Bills without a start date are left out. Same comparator as before the move, so ties keep their order.
 export const byStart = (bills) => bills.filter((b) => b.start).sort((a, c) => (a.start < c.start ? -1 : 1));
@@ -221,4 +221,32 @@ export function batteryTotalFor({ setup, bills, resultOf }) {
   if (!vals.length) return null;
   const earned = vals.reduce((a, v) => a + v, 0), cost = num(setup.batteryCost);
   return { earned, bills: vals.length, cost: cost > 0 ? cost : null };
+}
+
+// ---- The expectation gap (C1 to C4) ----
+
+// The bill decoder for one bill, from the owner's numbers: null until every number it needs is there. Credit carried in and
+// the credit the bill printed come from the bill's result (A1, A2).
+export function decodeOf(b, r) {
+  const v = { importKwh: num(b.importKwh), exportKwh: num(b.exportKwh), ...chargesOf(b), total: num(b.total) };
+  return Object.values(v).every(Number.isFinite)
+    ? calc.billDecode({ ...v, creditIn: r?.credit?.carriedIn ?? 0, creditPrinted: Math.abs(num(b.creditBill)) }) : null;
+}
+
+// The three figures behind "why your bill is not what you were told" for one bill: what a kWh used from the panels saved
+// (r_import), what a kWh sent earned (the credit applied per kWh sent, so a credit the bill printed counts), and the part
+// of the bill that does not change with solar (other, from the decoder: needs the total). null without savings.
+export function expectationFigures(b, r) {
+  if (!r || r.rImport === undefined || !r.credit) return null;
+  const x = num(b.exportKwh), d = decodeOf(b, r);
+  return { rImport: r.rImport, rExport: x > 0 ? r.credit.earned / x : chargesOf(b).genRate, other: d && !calc.isError(d) ? d.other : NaN };
+}
+
+// C1: the figures for bill b, and which one moved most since the bill before it (when that bill runs on and has them too).
+export function expectationGap({ bill: b, bills, resultOf }) {
+  const now = expectationFigures(b, resultOf(b));
+  if (!now) return null;
+  const ordered = byStart(bills), k = ordered.indexOf(b), prev = k > 0 && calc.isConsecutive(ordered[k - 1], b) ? ordered[k - 1] : null;
+  const before = prev ? expectationFigures(prev, resultOf(prev)) : null;
+  return { ...now, moved: calc.whatMoved(now, before) };
 }

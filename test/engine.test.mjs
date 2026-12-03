@@ -144,6 +144,23 @@ test('engine golden (A2): the credit the bill printed is used as earned; a misma
   assert.equal(mb.creditMismatch, null); near(mb.credit.earned, 4850); assert.deepEqual(mb.errors, []);
 });
 
+test('engine golden (C1): the three figures come from the bill, and the one that moved most is named', () => {
+  const bills = [bill('2026-03-01', '2026-04-01', 0.8, { exportKwh: 100, genAmount: 2910, varCharges: 3600, total: 3000 }), bill('2026-04-01', '2026-05-01', 0.8, { exportKwh: 100, genAmount: 2910, varCharges: 3600, total: 3400 })];
+  const m = run(bills), resultOf = (x) => m.results.get(x.id);
+  const first = e.expectationGap({ bill: bills[0], bills, resultOf }), second = e.expectationGap({ bill: bills[1], bills, resultOf });
+  near(first.rImport, 12); near(first.rExport, 9.7);
+  near(first.other, 3000 - (3600 - 970)); assert.equal(first.moved, null);          // no bill before it
+  assert.equal(second.moved.key, 'other'); near(second.moved.from, 3000 - 2630); near(second.moved.to, 3400 - 2630);
+});
+test('engine edge (C1): without the total there is no "other"; without savings there is no card; after a gap nothing moved', () => {
+  const b = bill('2026-03-01', '2026-04-01', 0.8, { total: '' }), m = run([b]);
+  assert.ok(Number.isNaN(e.expectationGap({ bill: b, bills: [b], resultOf: (x) => m.results.get(x.id) }).other));
+  const n = bill('2026-03-01', '2026-04-01', 0.8, { money: false }), mn = run([n]);
+  assert.equal(e.expectationGap({ bill: n, bills: [n], resultOf: (x) => mn.results.get(x.id) }), null);
+  const g = [bill('2026-03-01', '2026-04-01', 0.8), bill('2026-05-01', '2026-06-01', 0.8, { total: 3000 })], mg = run(g);
+  assert.equal(e.expectationGap({ bill: g[1], bills: g, resultOf: (x) => mg.results.get(x.id) }).moved, null);
+});
+
 test('engine golden: battery total and efficiency trend are hybrid only', () => {
   const hs = { ...setup, hybrid: true, batteryCost: 200000 };
   const bills = ['01', '02', '03', '04', '05'].map((mm, k) => bill(`2026-${mm}-01`, `2026-${String(k + 2).padStart(2, '0')}-01`, 0.8, { s: hs, chargeKwh: 100, dischargeKwh: [92, 92, 92, 85, 85][k] }));

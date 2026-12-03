@@ -144,3 +144,11 @@ test('html (B3): each soft entry line sits under its field and never blocks', ()
   for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" x-show="warnText\\(b, '${g}'\\)"`));
   assert.match(html, /@input="b\.chk = false" @change="b\.chk = true"/);   // shows on leaving a field, clears on the next edit
 });
+
+// C (Fred, 3 Dec 2026): the expectation card sits under the dial, above the bill numbers, and links the app-vs-bill guide.
+test('html (C): the expectation card is under the dial and the app-vs-bill link is on the bill', () => {
+  const dial = html.indexOf('class="dial" x-effect="paintSvg($el, dial(b))"'), card = html.indexOf('Why your bill is not what you were told</h4>'), nums = html.indexOf('<summary>Numbers from your bill</summary>');
+  assert.ok(dial > 0 && dial < card && card < nums);
+  assert.match(html, /x-show="appGap\(b\)"[^\n]*href="\/guide\/app-vs-bill"/);
+  assert.doesNotMatch(html, /class="why" aria-label/);   // .why is the landing paragraph's class
+});

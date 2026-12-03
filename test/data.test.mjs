@@ -104,3 +104,8 @@ test('export credit on the bill (A2) round-trips, a minus sign is kept as the am
   const old = JSON.parse(serialize(setup, bills)); delete old.bills[0].creditBill;
   assert.equal(parse(JSON.stringify(old)).bills[0].creditBill, '');
 });
+test('export in the inverter app (C4) round-trips and an older file loads it blank', () => {
+  assert.equal(parse(serialize(setup, [{ ...bills[0], appExportKwh: 230 }])).bills[0].appExportKwh, 230);
+  const old = JSON.parse(serialize(setup, bills)); delete old.bills[0].appExportKwh;
+  assert.equal(parse(JSON.stringify(old)).bills[0].appExportKwh, '');
+});

@@ -495,3 +495,28 @@ test('entryWarnings edge: missing numbers are skipped, not warned about', () => 
   assert.deepEqual(c.entryWarnings({}), []);
   assert.deepEqual(c.entryWarnings({ kWp: 5, days: NaN, solarKwh: 1e6 }), []);
 });
+
+// ---- The expectation gap (C, Fred, 3 Dec 2026) ----
+test('selfUseNudge golden: above 40% of solar sent, a kWh moved is worth r_import - r_export; at 40% or below it is silent', () => {
+  const n = c.selfUseNudge({ g: 500, x: 250, rImport: 12, rExport: 9.7 });
+  near(n.shift, 2.3); near(n.exportShare, 0.5);
+  assert.equal(c.selfUseNudge({ g: 500, x: 200, rImport: 12, rExport: 9.7 }), null);    // exactly 40%
+  assert.ok(c.selfUseNudge({ g: 500, x: 201, rImport: 12, rExport: 9.7 }));
+  assert.equal(c.selfUseNudge({ g: 500, x: 300, rImport: 9, rExport: 9.7 }), null);     // nothing to gain, so nothing to say
+  assert.equal(c.selfUseNudge({ g: 0, x: 0, rImport: 12, rExport: 9.7 }), null);
+});
+test('appBillGap golden: more than 10% apart is reported, 10% or less is not', () => {
+  assert.equal(c.appBillGap({ appKwh: 220, billKwh: 200 }), null);     // exactly 10%
+  near(c.appBillGap({ appKwh: 221, billKwh: 200 }).gapPct, 10.5);
+  near(c.appBillGap({ appKwh: 150, billKwh: 200 }).gapPct, -25);
+  assert.equal(c.appBillGap({ appKwh: NaN, billKwh: 200 }), null);
+  assert.equal(c.appBillGap({ appKwh: 50, billKwh: 0 }), null);
+});
+test('whatMoved golden: the figure with the biggest relative change since the last bill', () => {
+  const before = { rImport: 12, rExport: 9.7, other: 130 };
+  assert.deepEqual(c.whatMoved({ rImport: 12.1, rExport: 9.7, other: 190 }, before), { key: 'other', from: 130, to: 190 });
+  assert.equal(c.whatMoved({ rImport: 13.5, rExport: 9.6, other: 131 }, before).key, 'rImport');
+  assert.equal(c.whatMoved({ ...before }, before), null);
+  assert.equal(c.whatMoved(before, null), null);
+  assert.equal(c.whatMoved({ rImport: 12, rExport: 9.7, other: NaN }, before), null);
+});

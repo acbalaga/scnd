@@ -348,5 +348,11 @@ Handover from Fred, 3 Dec 2026, against `main` at `ff4d9a1` (195 tests). Goal: c
   - **B4.** "Add next bill" at the end of the last answered bill; the cursor lands on the new bill's end date (the start date runs on from the last bill).
   - **B5.** `docs/FIRST-RUN-TEST.md`.
   - `/impeccable` re-score not run in this session (the skill's critique needs its own pass in a browser session). **Fred:** run it before the re-share; the form is shorter on first view, so the score should not drop.
-- [ ] **C1 to C4** The expectation gap.
+- [x] **C1 to C4** The expectation gap (3 Dec 2026). **C4's link is live; B1's are with D.**
+  - **C1.** "Why your bill is not what you were told" card under the dial on the first and the latest answered bill: what a kWh used from the panels saved (`r_import`), what a kWh sent earned (credit applied per kWh sent, so a credit the bill printed counts), and the part of the bill that does not change with solar (the decoder's "other", so it needs the total; hidden when negative, which is a discount). One more sentence names which of the three moved most since the last bill (relative change, 0.5% to count; none when there is no consecutive earlier bill). `engine.expectationGap`, `calc.whatMoved`; the decoder moved to `engine.decodeOf` so the card and the decode section agree.
+  - **C2.** On the latest bill's card: "At your pace, payback is about N years, against the M you were quoted", with the existing early tag until a year of bills (`PAYBACK_MIN_DAYS` unchanged). Needs system cost and promised years from the Payback card.
+  - **C3.** `calc.selfUseNudge`: export over 40% of solar kWh (`SELF_USE_NUDGE_EXPORT_SHARE`, Fred's figure) and `r_import - r_export` above zero. No appliance numbers.
+  - **C4.** New optional field "Sent to the grid, in your app (kWh, optional)" (`appExportKwh`, saved; older files load it blank), because there was no field for the app's export. `calc.appBillGap` (`APP_BILL_GAP_SHARE` 10%) shows a line with a link to the app-vs-bill guide on any bill that differs by more.
+  - Folding moved from `change` to `focusout` of the group (B2): tabbing from the solar kWh to the app export field would otherwise have collapsed the form under the cursor. Found driving it in Chromium.
+  - Checked at 390 and 1440 px, light and dark: card, nudge, promise line and app-gap link show; no overflow, no page errors. 9 new tests.
 - [ ] **D1 to D5** Generic bill tutorial.
