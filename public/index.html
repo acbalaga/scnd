@@ -94,7 +94,7 @@
       <button type="button" class="primary" @click="startSetup()">Check my system</button>
       <button type="button" @click="loadExample()">Try an example</button>
     </div>
-    <div x-show="!ready"><button type="button" class="link" style="padding-left:0" @click="loadExample('hybrid')">Or try a hybrid example: battery, 14 months of bills</button></div>
+    <div x-show="!ready"><button type="button" class="link" style="padding-left:0" @click="loadExample('hybrid')">Or try a hybrid example: battery, 26 months of bills</button></div>
     <div x-show="!ready && started"><button type="button" class="link" style="padding-left:0" @click="openIntro()">What is SCND?</button></div>
   </section>
 
@@ -264,7 +264,7 @@
     <section id="bills">
       <h2 class="sr-only">Your bills</h2>
       <div class="banner" x-show="example">
-        <span><strong>Example numbers.</strong> Made up, so you can see how it works. The weather check uses real weather, so it will not match these made-up numbers.<template x-if="example === 'hybrid'"><span> This one has 14 months of bills, a battery whose efficiency drops in the last two, and a payback promise to compare against.</span></template></span>
+        <span><strong>Example numbers.</strong> Made up, so you can see how it works. The weather check uses real weather, so it will not match these made-up numbers.<template x-if="example === 'hybrid'"><span> This one has 26 months of bills, a battery whose efficiency drops in the last two, and a payback promise to compare against.</span></template></span>
         <button type="button" class="link" @click="clearExample()">Start with mine</button>
       </div>
 
@@ -601,7 +601,7 @@
         </div>
       </section>
 
-      <h2 class="group-h" x-show="chartModel || batteryTotal || degradationResult">Across your bills</h2>
+      <h2 class="group-h" x-show="chartModel || batteryTotal || degradationResult || degradationGaps.length">Across your bills</h2>
 
       <template x-if="chartModel">
         <section class="card">
@@ -666,6 +666,17 @@
           <p class="help" x-show="degradationSpread" x-text="degradationSpread"></p>
           <p class="help">One year of degradation is small next to month-to-month noise in the sun data, so one or two pairs mean little. It becomes more useful as the pairs build up over two or more years.</p>
           <div class="flag" x-show="degradationResult.pairs < minPairs"><strong>Early reading.</strong> <span x-text="'Fewer than ' + minPairs + ' pairs, so this is too few months to act on. It is shown so you know it is being tracked. Keep adding bills.'"></span></div>
+        </section>
+      </template>
+
+      <!-- Fred, 4 Dec 2026: bills a year apart and a weather check, but every same-month pair left out. Say why rather than hide the card. -->
+      <template x-if="!degradationResult && degradationGaps.length">
+        <section class="card">
+          <h3>Year over year</h3>
+          <p>No year-over-year reading yet. It compares the same month a year apart, and both months need a weather check SCND can trust.</p>
+          <ul class="help">
+            <template x-for="line in degradationGaps" :key="line"><li x-text="line"></li></template>
+          </ul>
         </section>
       </template>
 
