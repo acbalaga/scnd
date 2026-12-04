@@ -296,3 +296,25 @@ test('tip icons: the CSS gives each button a 44 px tap target and drops the new-
   assert.match(css, /\.tip-btn \{[^}]*min-height:44px/);
   assert.match(css, /\.tipjar a\.tip-btn::after \{ display:none; \}/);   // no new-tab arrow on top of the Ko-fi icon
 });
+
+// Fred, 4 Dec 2026 (T4b): the home title carries the words people search for. og:title stays the question.
+test('home title has the search words, og:title is unchanged', () => {
+  assert.match(html, /<title>SCND: free rooftop solar check for the Philippines<\/title>/);
+  assert.equal(meta('property', 'og:title'), 'SCND: is your rooftop solar doing its job?');
+});
+// Fred, 4 Dec 2026 (T4c): robots.txt ships from the repo with the sitemap. Cloudflare's managed robots.txt stays on and is
+// prepended to this file (Cloudflare docs, managed robots.txt, changelog 2 Jul 2025, read 4 Dec 2026).
+test('robots.txt allows crawling and names the sitemap', () => {
+  const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.match(robots, /^Allow: \/$/m);
+  assert.match(robots, /^Sitemap: https:\/\/myscnd\.app\/sitemap\.xml$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/\s*$/m);
+});
+// Fred, 4 Dec 2026 (T5): the About bio, version B. Rule 4: no employer, plant or job title.
+test('about: bio says operational asset management of utility-scale plants, carried to home systems', () => {
+  const about = readFileSync(new URL('about.html', guideDir), 'utf8');
+  assert.match(about, /who works in operational asset management of utility-scale solar, battery and wind plants, and brings the same monthly performance checks to home rooftop systems\./);
+  assert.doesNotMatch(about, /operations and maintenance \(O&amp;M\)/);
+  assert.doesNotMatch(about, /DRAFT bio/);
+});
