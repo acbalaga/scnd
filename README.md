@@ -2,10 +2,10 @@
 
 **Your second meter.** A free, private checker for Philippine rooftop solar owners: **S**olar performance, **C**onsumption split, **N**et-metering bill, **D**egradation.
 
-[![Live site](https://img.shields.io/badge/live-myscnd.app-FFC83D?labelColor=0E1B2C)](https://myscnd.app)
+[![Live site: myscnd.app](docs/media/badges/live.svg)](https://myscnd.app)
 [![Tests](https://github.com/acbalaga/scnd/actions/workflows/test.yml/badge.svg)](https://github.com/acbalaga/scnd/actions/workflows/test.yml)
-[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-0B5FB0)](LICENSE)
-![No backend](https://img.shields.io/badge/backend-none-17794F)
+[![Licence: AGPL-3.0](docs/media/badges/licence.svg)](LICENSE)
+![Backend: none](docs/media/badges/backend.svg)
 
 **Use it:** https://myscnd.app (tap "Try an example" to see a full result with made-up numbers, no typing).
 
