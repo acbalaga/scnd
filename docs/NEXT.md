@@ -194,7 +194,7 @@ Requested by Fred: critique the UI and refine it. Two independent reviews (desig
 
 ## 13. Go live on myscnd.app (2 Oct 2026)
 
-Decided by Fred, 2 Oct 2026: path B, new domain bought in Cloudflare, attached to the `scnd` Worker, production only. alfredbalaga.com is not touched (Porkbun registrar, DNS split with Hostinger). See `docs/CUSTOM-DOMAIN.md`.
+Decided by Fred, 2 Oct 2026: path B, new domain bought in Cloudflare, attached to the `scnd` Worker, production only. The author site's domain is not touched. See `docs/CUSTOM-DOMAIN.md`.
 
 - [x] **`wrangler.jsonc`:** `"preview_urls": false` and `"routes": [{ "pattern": "myscnd.app", "custom_domain": true }]`, each with a comment. `workers_dev` left on for beta testers. `npx wrangler deploy --dry-run` passes (bindings LIMITER and ASSETS listed, no errors); `node --test` 119 of 119 pass. Not deployed from the session.
 - [x] **Docs:** `docs/CUSTOM-DOMAIN.md` rewritten for what was done, path C shrunk to a rejection note; README deploy section and SPEC hosting line updated.
@@ -202,7 +202,6 @@ Decided by Fred, 2 Oct 2026: path B, new domain bought in Cloudflare, attached t
 - [x] **Rate-limit check: the production counter did not trip (Fred, 2 Oct 2026).** Three runs against myscnd.app, 150 requests each, no `429`: sequential; parallel (`xargs -P 20`) in 2.0 s; parallel in 1.8 s with the `x-limiter` header, all 150 `ok`. So the Worker runs (CSP header present), `LIMITER` is bound (dashboard, namespace 1001), `limit()` does not throw (`ok`, not `open-error`), and it still approved about 75 requests a second from one IP against a configured 100 per 10 seconds. Local `wrangler dev` blocked correctly. Cause not confirmed: the likely one is that the binding is per location and eventually consistent, so it is looser than configured. **Decided (Fred, 2 Oct 2026): keep as is,** a loose backstop. Watch the daily request count against the Free plan cap of 100,000; revisit (Workers Paid or a stricter limit) only if it shows real bot traffic. Not changing the 100 per 10 s threshold without Fred's say-so. `docs/RATE-LIMITING.md` now says production enforcement is approximate and was not observed at the configured number.
 - [x] **Cloudflare dashboard, by hand (confirmed by Fred, 2 Oct 2026):** toggle **Preview URLs** off for the `scnd` Worker (the file now says so, the dashboard setting should match); confirm the Custom Domain is production only; confirm the Git-connected deploy after this merge keeps the domain.
 - [x] **Beta over (Fred, 2 Oct 2026):** `"workers_dev": false` in `wrangler.jsonc`. After the deploy, the workers.dev address stops answering; tell testers to use myscnd.app. In the dashboard, check the workers.dev subdomain toggle for `scnd` matches.
-- [ ] **Separate cleanup:** duplicate `_dmarc` record on alfredbalaga.com.
 - [ ] **Doorway link** on the author site to https://myscnd.app (plain link, no iframe).
 
 ## 14. Pre-launch audit (2 Oct 2026)

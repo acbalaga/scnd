@@ -13,7 +13,7 @@ Owner: Fred (Alfred Balaga), renewable energy O&M practitioner. Personal project
 5. **No hard-coded tariffs.** Rates are always read from the user's own bill. Meralco figures appear only in examples and tests, labelled with their date.
 6. **Rates of change are stated, not assumed.** Any claim in UI copy about regulation, rates or programs cites its source and date in a code comment next to the copy.
 
-## Irradiance sources (decided, 29 Sep 2026; see README "Spike 2 result")
+## Irradiance sources (decided, 29 Sep 2026; see `docs/SPEC.md` "Spike 2 result")
 
 - **Typical year (F1 expected yield):** NASA POWER climatology, pre-computed into `public/data/ph-grid.json` by a build script, then scaled at each 0.1° point to Global Solar Atlas annual GHI (`public/data/gsa-fix.json`, `scripts/apply-gsa.mjs`; Fred, 4 Dec 2026). The monthly shape stays NASA's; where it still differs from GSA for 3+ months in a row the app shows a dated caution (mainly Laoag, Dec to Mar). The dry-season amber band is wider because NASA read low in the dry season (spike 2).
 - **Actual-month weather index (F4):** Open-Meteo satellite API (Himawari, 5 km), used only as a ratio to its own climatology so its +4 to +13% absolute bias cancels. Cross-check each month against NASA POWER; if the two weather indices differ by more than 5 points, label the weather call "uncertain".

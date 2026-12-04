@@ -14,9 +14,7 @@ Nothing existing is touched: no nameservers changed, no records moved.
 
 ## Why not alfredbalaga.com (path C, rejected)
 
-A Worker can only answer for a name if Cloudflare keeps the DNS for that domain. `alfredbalaga.com` is registered at Porkbun, and its DNS is split between a Porkbun zone and a Hostinger zone. Moving it to Cloudflare means untangling both and copying every record (including email) first. That is a risk to the author site and email for no gain to the app. A new domain avoids all of it.
-
-Separate cleanup, not part of this change: `alfredbalaga.com` has a duplicate `_dmarc` record. Fix it in whichever zone is authoritative for that name.
+A Worker can only answer for a name if Cloudflare keeps the DNS for that domain. Moving the author site's DNS to Cloudflare would put its site and email at risk for no gain to the app. A new domain avoids all of it.
 
 ## Still on the author site
 
