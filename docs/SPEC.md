@@ -119,19 +119,9 @@ F4 cross-checks each bill's Himawari weather index against NASA; a gap above 5 p
 
 Compute load is a few hundred arithmetic operations per month of data. A 2018 budget Android phone handles it.
 
-## Hosting on alfredbalaga.com
+## Hosting
 
-Serve the app from a subdomain (e.g. `solar.alfredbalaga.com`) and surface it from the author site. The Website Builder itself is the wrong place for app code: its Embed code element is meant for snippets and chokes on large inline payloads ([Hostinger](https://www.hostinger.com/support/6463152-hostinger-website-builder-how-to-embed-custom-code/)).
-
-| Option | How | Trade-off |
-| --- | --- | --- |
-| A. Hostinger subdomain | Create the subdomain in hPanel, upload the static files | Zero new accounts; manual uploads; tied to a hosting term you have set not to renew (ends 2028) |
-| B. GitHub Pages or Cloudflare Pages + CNAME | Repo deploys on push; CNAME `solar` to the host in Hostinger DNS | Free, git-based, survives leaving Hostinger; one DNS record to add |
-| C. Iframe inside a Builder page | Embed code element holding an `<iframe>` to A or B | Keeps visitors inside your site chrome; printing the findings sheet from an iframe is clumsy, so pair it with an "open full page" link |
-
-Recommendation: B for the app, C as the doorway on alfredbalaga.com. Verify in hPanel that subdomain DNS records are editable while the domain sits on the Builder.
-
-**Decision: Cloudflare Workers Free with static assets.** Requests to static assets are free and unlimited ([Cloudflare docs](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)), so a static app costs nothing at any realistic traffic. That changed when the rate-limiting Worker was added: with `run_worker_first` every request is a Worker request (Free plan: 100,000 a day), so a flood could exhaust the free cap and take the site down. Watch it during beta, and move to the paid plan if traffic warrants. The catch: a Workers custom domain needs the domain's nameservers on Cloudflare, unlike Pages, which accepts a CNAME for a subdomain ([cogley.jp](https://cogley.jp/articles/cloudflare-pages-to-workers-migration)). Two paths: move alfredbalaga.com's DNS to Cloudflare and re-point the Builder site from there (confirm Hostinger supports that for the Builder first), or launch on the free `*.workers.dev` address and add the custom domain later. The same Worker can later host a small proxy if Open-Meteo refuses browser calls, inside the free script quota.
+**Decision: Cloudflare Workers with static assets, on its own domain, myscnd.app** (2 Oct 2026, `docs/CUSTOM-DOMAIN.md`). Requests to static assets are free and unlimited ([Cloudflare docs](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)), so a static app costs nothing at any realistic traffic. No Worker script runs since 14 Nov 2026 (ticket #37). The author site carries a plain doorway link to the app. A Worker could later host a small proxy if a public data source refuses browser calls (rule 2 in `CLAUDE.md`).
 
 ## Risks and mitigations
 
@@ -145,7 +135,6 @@ The biggest risk is a false red flag that sends an owner to fight an installer o
 | Users treat output as a verdict on their installer | Reputational heat for you | Findings sheet framed as "questions to ask", no installer names stored or shown, disclaimer that it is a screening check, not an inspection |
 | Open-Meteo CORS or terms change | F4 breaks | NASA POWER alone (shown as inferred), then typical-only; non-commercial use only. Himawari has holes in 2026 today, which the fallback already covers |
 | Bot traffic | Free-plan Worker request cap reached, site unavailable | Removed 14 Nov 2026: no Worker script runs, and static asset requests have no cap (ticket #37) |
-| Employer IP overlap | Ownership dispute | Low: residential net-metering is outside the employer's business. Built on personal hardware and time, off company devices |
 
 **Out of scope:** diagnosing specific faults, string-level data, cell-level or SoC-curve battery analysis (v1 works from monthly charge and discharge totals), anything above 100 kW.
 
@@ -196,4 +185,3 @@ Built in the order of `docs/NEXT.md`, calc core before any UI, so the numbers ar
 - [Open-Meteo features](https://open-meteo.com/en/features)
 - [Cloudflare, Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
 - [NASA POWER data access](https://power.larc.nasa.gov/docs/)
-- [Hostinger, embedding custom code](https://www.hostinger.com/support/6463152-hostinger-website-builder-how-to-embed-custom-code/)
