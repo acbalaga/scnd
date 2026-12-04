@@ -55,7 +55,7 @@ Pages and files are static assets: no Worker script runs, so there is no daily r
 
 ## Feedback
 
-`FEEDBACK_URL` in `public/js/app.js` is the Google Form behind the footer's "Give feedback" link (see `docs/FEEDBACK-FORM.md`); it is a plain link and passes none of the visitor's numbers. Direct contact for issues, feedback and security reports: contact@alfredbalaga.com (also in `/.well-known/security.txt`).
+The footer's "Give feedback" link is a `mailto:` to contact@alfredbalaga.com, built by `public/js/feedback.js` (4 Dec 2026, replacing the Google Form). It opens a draft in the visitor's own mail app with a subject, a short prompt, the page and the browser name filled in, and nothing typed into SCND. It is a link, not a request the app makes. The same address takes issues and security reports (also in `/.well-known/security.txt`).
 
 ## Status
 

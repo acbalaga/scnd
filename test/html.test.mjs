@@ -19,13 +19,12 @@ test('html: share preview tags are present and the image is an absolute URL to a
 // Tip line and footer (2 Oct 2026): plain links only, hidden when their constant is empty, no third-party embed.
 const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 
-test('html: tip and feedback links are plain, hardened, and driven by constants', () => {
+test('html: tip links are plain, hardened, and driven by constants (feedback is a mailto, see feedback.test.mjs)', () => {
   assert.match(app, /const KOFI_URL = 'https:\/\/ko-fi\.com\/alfredbalaga';/);
   assert.match(app, /const QR_PH_SRC = '\/assets\/qr-ph\.png';/);
   assert.match(app, /const PAYEE_NAME = '/);
-  assert.match(app, /const FEEDBACK_URL = '/);
   const anchors = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
-  assert.ok(anchors.length >= 2, 'feedback and the tip-box Ko-fi link');
+  assert.ok(anchors.length >= 1, 'at least the tip-box Ko-fi link');
   for (const a of anchors) assert.match(a, /rel="noopener noreferrer"/);
   for (const a of anchors.filter((x) => /kofiHref|feedbackHref/.test(x))) assert.match(a, /x-show="(kofiHref|feedbackHref)( && [^"]+)?"/);
   assert.doesNotMatch(html, /ko-fi\.com\/widget|storage\.ko-fi|<iframe/i);
@@ -43,8 +42,8 @@ test('html: the only Ko-fi link is in the tip box after the findings sheet, none
 test('html: the tip block sits after the findings sheet, so it never shows on landing or above the results', () => {
   assert.ok(html.indexOf('class="card tipjar"') > html.indexOf('id="findings"'));
   assert.match(html, /class="card tipjar" x-show="showSheet && sheet"/);
-  assert.match(html, /<template x-if="qrOk">\s*<details class="qr">/);   // the image is not requested until the probe finds the file
-  assert.match(html, /<img :src="qrSrc"[^>]* alt="QR Ph code/);
+  assert.match(html, /<template x-if="qrOk">/);   // the QR button and image are not drawn until the probe finds the file
+  assert.match(html, /<img :src="qrSrc"[^>]* alt="[^"]*QR[^"]*code/);
 });
 
 // Pre-launch audit M-6, M-7, M-11 (2 Oct 2026).
@@ -64,8 +63,8 @@ test('html: there is a 404 page with a way home, and wrangler serves it', () => 
 test('html: the footer says who runs SCND and where a data question goes', () => {
   const foot = html.slice(html.indexOf('<footer class="foot">'));
   assert.match(foot, /Alfred Balaga, who runs SCND as a personal project/);
-  assert.match(foot, /to have a feedback answer deleted, use "Give feedback"/);
-  assert.match(foot, /<p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback\.<\/p>/);
+  assert.match(foot, /to have an email deleted/);
+  assert.match(foot, /<p class="foot-note">Feedback opens an email to <a href="mailto:contact@alfredbalaga\.com">contact@alfredbalaga\.com<\/a>\. Please leave bill and account numbers out\.<\/p>/);
 });
 
 test('html: the footer links to the source code and names its licence (AGPL-3.0 section 13)', () => {
@@ -198,7 +197,8 @@ test('landing: one plain trust line sits right after "You need"', () => {
 test('about: the page exists in the guides set, is in every footer, the sitemap and the offline list, and names no employer or installer', () => {
   const about = readFileSync(new URL('about.html', guideDir), 'utf8');
   const footers = [html, ...guides.map((f) => readFileSync(new URL(f, guideDir), 'utf8'))];
-  for (const [i, page] of footers.entries()) assert.ok(page.includes('<a href="/guide/about">About SCND</a>'), `footer link on page ${i}`);
+  // The app page's guide links open in a new tab, so match the href and the text, not the whole tag.
+  for (const [i, page] of footers.entries()) assert.match(page, /<a href="\/guide\/about"[^>]*>About SCND/, `footer link on page ${i}`);
   assert.ok(readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8').includes('<loc>https://myscnd.app/guide/about</loc>'));
   assert.ok(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes('"/guide/about"'));
   const text = about.replace(/<[^>]+>/g, ' ');
@@ -250,4 +250,49 @@ test('T7d: the expectation card shows on the latest answered bill only, the weat
   assert.doesNotMatch(app, /Early: /);
   assert.match(html, /<p class="help" x-show="earlyTag" x-text="earlyWhy"><\/p>/);
   assert.match(html, /<p class="help" x-show="expectCard\(b, i\)\.early" x-text="expectCard\(b, i\)\.earlyWhy"><\/p>/);
+});
+
+// Feedback 4 Dec 2026: guide links from the app open in a new tab. A bill typed into the form lives in memory, so leaving the
+// page for a guide would lose it unless "keep my data on this device" is ticked. A side panel does not fit a 390 px phone.
+// The link says so for screen readers (WCAG technique G201) and carries a small icon for everyone else (app.css a[target="_blank"]).
+test('app page: every guide link opens in a new tab, hardened, and says so', () => {
+  const links = [...html.matchAll(/<a [^>]*href="\/guide\/[^"]*"[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 18, `found ${links.length}`);
+  for (const a of links) {
+    assert.match(a, /target="_blank"/, a);
+    assert.match(a, /rel="noopener noreferrer"/, a);
+    assert.match(a, /<span class="sr-only"> \(opens in a new tab\)<\/span><\/a>$/, a);
+  }
+});
+test('guide pages keep same-tab links to each other (reading flow)', () => {
+  for (const f of guides) assert.doesNotMatch(readFileSync(new URL(f, guideDir), 'utf8'), /href="\/guide\/[^"]*"[^>]*target="_blank"/, f);
+});
+
+// Feedback 4 Dec 2026: the tip links become icons. Ko-fi: the Simple Icons glyph (CC0 file; "Ko-fi" is Ko-fi's trademark and Ko-fi
+// lets creators use its logo to promote their own page), inline so nothing is requested. QR: a plain QR glyph drawn for SCND, with no
+// scheme logo: BSP uses the InstaPay logo on person-to-person codes and the red-blue-yellow QR Ph logo for merchants (BSP 2024
+// E-payments report), and this is a person's code. Both icons carry a visible word, and the QR one is a real toggle button.
+test('tip icons: Ko-fi and QR are inline SVG icon buttons with visible labels, hardened, and no picture requested', () => {
+  const tip = html.slice(html.indexOf('<aside class="card tipjar"'), html.indexOf('</aside>', html.indexOf('<aside class="card tipjar"')));
+  const kofi = tip.match(/<a :href="kofiHref"[\s\S]*?<\/a>/)[0];
+  assert.match(kofi, /class="tip-btn tip-kofi"/);
+  assert.match(kofi, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(kofi, /<svg [^>]*aria-hidden="true"/);
+  assert.match(kofi, /<span>Ko-fi<\/span>/);
+  assert.match(kofi, /<span class="sr-only">Tip on Ko-fi \(opens in a new tab\)<\/span>/);
+  const qrBtn = tip.match(/<button type="button" class="tip-btn tip-qr"[\s\S]*?<\/button>/)[0];
+  assert.match(qrBtn, /@click="toggleQr\(\)"/);
+  assert.match(qrBtn, /:aria-expanded="qrOpen \? 'true' : 'false'"/);
+  assert.match(qrBtn, /aria-controls="tipQr"/);
+  assert.match(qrBtn, /<svg [^>]*aria-hidden="true"/);
+  assert.match(qrBtn, /<span>Scan to tip<\/span>/);
+  assert.match(tip, /<div id="tipQr" class="tip-qr-panel" x-show="qrOpen">/);
+  assert.doesNotMatch(tip, /<img [^>]*src="https?:/);
+  assert.doesNotMatch(tip.replace(/<!--[\s\S]*?-->/g, ''), /QR Ph logo|qrph|red-blue-yellow/i, 'no scheme logo in the markup');
+  assert.match(app, /\n    toggleQr\(\) \{/);
+});
+test('tip icons: the CSS gives each button a 44 px tap target and drops the new-tab arrow', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.tip-btn \{[^}]*min-height:44px/);
+  assert.match(css, /\.tipjar a\.tip-btn::after \{ display:none; \}/);   // no new-tab arrow on top of the Ko-fi icon
 });

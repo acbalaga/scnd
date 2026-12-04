@@ -160,8 +160,8 @@ button.link { display:inline-flex; align-items:center; text-align:left; border:0
 .optional { margin-top:6px; } .optional summary, details.sec summary, details.inputs summary { list-style:none; cursor:pointer; }
 .optional summary::-webkit-details-marker, details.sec summary::-webkit-details-marker, details.inputs summary::-webkit-details-marker { display:none; }
 .optional summary { color:var(--link); font-weight:600; font-size:15px; padding:12px 0; }
-.optional summary::before, .chart-table summary::before, .tipjar .qr summary::before, details.sec summary::after { content:"+"; display:inline-block; width:1.2em; font-weight:700; }
-.optional[open] summary::before, .chart-table[open] summary::before, .tipjar .qr[open] summary::before { content:"\2212"; }
+.optional summary::before, .chart-table summary::before, details.sec summary::after { content:"+"; display:inline-block; width:1.2em; font-weight:700; }
+.optional[open] summary::before, .chart-table[open] summary::before { content:"\2212"; }
 .summary-line { display:flex; justify-content:space-between; align-items:center; gap:10px; }
 
 /* bill card */
@@ -257,14 +257,15 @@ ol.steps-list { padding-left:20px; margin:8px 0; } ol.steps-list li { margin-bot
 .foot-note { margin:0 0 14px; max-width:62ch; font-size:13px; }
 .foot-guides { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:0 16px; margin:0 0 14px; }
 .foot-guides b { grid-column:1 / -1; color:var(--muted); font:600 12px/1.4 var(--body); letter-spacing:.06em; text-transform:uppercase; }
-.foot .foot-guides a, .guide .foot-guides a { min-height:44px; display:inline-flex; align-items:center; padding:0; margin:0; }
+.guide .foot-guides a { min-height:44px; display:inline-flex; align-items:center; padding:0; margin:0; }
+/* App footer: block, not flex, so the new-tab icon stays at the end of the text when a link wraps (feedback 4 Dec 2026). */
+.foot .foot-guides a { min-height:44px; display:block; box-sizing:border-box; padding:11px 0; margin:0; line-height:1.3; }
 .foot-data { margin:16px 0 0; max-width:62ch; font-size:13px; color:var(--muted); }
 .foot-data a, .foot .fine a { display:inline-block; padding:12px 0; margin:-12px 0; }   /* taller tap area without moving the line */
 .foot-sign { display:flex; align-items:center; gap:10px; margin:14px 0 0; font-size:14px; } .foot-sign img { display:block; height:22px; width:auto; flex:none; border-radius:4px; }
-.tipjar p { margin:0; } .tipjar .tip-links a { display:inline-flex; align-items:center; min-height:44px; color:var(--link); font-weight:600; }
-.chart-table summary::-webkit-details-marker, .tipjar .qr summary::-webkit-details-marker { display:none; }
-.tipjar .qr summary { list-style:none; min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--link); font-weight:600; }
-.tipjar .qr img { display:block; width:320px; max-width:100%; height:auto; background:#fff; padding:8px; border-radius:8px; border:1.5px solid var(--edge); margin:4px 0 8px; }
+.tipjar p { margin:0; }
+.chart-table summary::-webkit-details-marker { display:none; }
+.tipjar .tip-qr-panel img { display:block; width:320px; max-width:100%; height:auto; background:#fff; padding:8px; border-radius:8px; border:1.5px solid var(--edge); margin:4px 0 8px; }
 .foot .fine { border-top:1px solid var(--line); } .foot .fine:last-of-type { border-bottom:1px solid var(--line); }
 .foot .fine summary { list-style:none; min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; color:var(--ink); font:600 15px/1.25 var(--body); }
 .foot .fine summary::-webkit-details-marker { display:none; }
@@ -389,3 +390,19 @@ p.err[role=alert] { margin:0 0 12px; } label > .err { margin-top:4px; }
 .billsvg .co { fill:var(--link); } .billsvg text.con { fill:var(--card); font-family:var(--body); }
 .guide article h2 .n { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; margin-right:8px; border-radius:50%; background:var(--link); color:var(--card); font:700 14px/1 var(--body); vertical-align:2px; }
 .guide article h2[id] { scroll-margin-top:12px; }
+
+/* New-tab cue (feedback 4 Dec 2026): a small box-and-arrow after links that open in a new tab. Inline SVG data URI (CSP img-src allows data:),
+   coloured by the text through a mask, so it follows the link colour in light and dark. Screen readers get the sr-only text instead. */
+main a[target="_blank"]::after { content:""; display:inline-block; width:.7em; height:.7em; margin-left:.25em; vertical-align:baseline; background:currentColor; opacity:.7;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2h5v5M14 2 7 9M12 10v4H2V4h4' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2h5v5M14 2 7 9M12 10v4H2V4h4' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat; }
+@media print { main a[target="_blank"]::after { display:none; } }
+
+/* Tip icon buttons (Fred, 4 Dec 2026): a pill with an icon and one short word each. 44 px tall for thumbs. */
+.tip-actions { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0; }
+.tip-btn { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 16px 0 12px; border:1.5px solid var(--edge); border-radius:999px; background:var(--card); color:var(--ink); font:600 15px/1 var(--body); text-decoration:none; cursor:pointer; }
+.tip-btn:hover { border-color:var(--ink); }
+.tip-btn[aria-expanded="true"] { background:var(--soft); border-color:var(--ink); }
+.tip-btn svg { width:22px; height:22px; flex:none; fill:currentColor; }
+.tip-kofi svg { fill:#FF5E5B; }
+.tipjar a.tip-btn::after { display:none; }

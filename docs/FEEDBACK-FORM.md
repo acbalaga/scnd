@@ -1,3 +1,5 @@
+> **Retired for the footer link (4 Dec 2026).** "Give feedback" is now an email to contact@alfredbalaga.com (`public/js/feedback.js`), so `FEEDBACK_URL` no longer exists and the steps below do not apply. The question list further down is still a good script for the first-run test or a form you share by hand.
+
 # Feedback form
 
 The app shows a "Give feedback" link in the footer when `FEEDBACK_URL` in `public/js/app.js` is set to your Google Form's public link. Until it is set the link is hidden.

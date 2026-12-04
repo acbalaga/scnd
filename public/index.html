@@ -253,7 +253,7 @@
           <label style="margin-top:10px">kWh a year your installer promised (optional)<span class="hint">From the quote or the proposal. SCND shows the PR that promise needs on this roof.</span>
             <input type="number" min="0" inputmode="decimal" step="any" x-model.number="s.promisedKwhYear" placeholder="e.g. 7000"></label>
           <p class="help" x-show="quoteText" x-text="quoteText"></p>
-          <p class="help"><a href="/guide/solar-quote-check">How to check a solar quote</a></p>
+          <p class="help"><a href="/guide/solar-quote-check" target="_blank" rel="noopener noreferrer">How to check a solar quote<span class="sr-only"> (opens in a new tab)</span></a></p>
         </div>
       </details>
     </section>
@@ -296,7 +296,7 @@
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Reading dates</summary>
                   <p class="help">Your bill shows a "Previous reading date" and a "Present reading date". A billing period rarely matches a calendar month, so SCND uses these two dates.</p>
                   <!-- B1 (Fred, 3 Dec 2026): one generic line and a link to the matching section of the generic bill guide. No utility picker. -->
-                  <p class="help"><a href="/guide/read-your-bill#period">Where is this on my bill?</a> Look for the previous and present reading dates.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#period" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Look for the previous and present reading dates.</p></details></div>
                 <!-- Optional, so it stays folded and out of the path to the answer (dates, then solar kWh). Opens when it holds a value. -->
                 <div class="wide help-row"><details class="optional" x-init="openIfOutage($el, b)"><summary>Had brownouts? Add outage hours</summary>
                   <label style="margin-top:4px">Outage hours in this period (optional)
@@ -328,7 +328,7 @@
                 </template>
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Solar from the app</summary>
                   <p class="help">In your inverter app, find total generation. Add up the daily totals from the bill's start reading date to its end reading date.</p>
-                  <p class="help"><a href="/guide/read-your-bill#period">Where do I find the dates?</a> Use the same reading dates as the bill.</p>
+                  <p class="help"><a href="/guide/read-your-bill#period" target="_blank" rel="noopener noreferrer">Where do I find the dates?<span class="sr-only"> (opens in a new tab)</span></a> Use the same reading dates as the bill.</p>
                   <p class="help" x-show="s.hybrid">In a hybrid inverter app, find "Battery charge" and "Battery discharge" for the same dates and add up the daily totals. "Home load" only appears if your inverter has a CT meter.</p></details></div>
               </div>
             </fieldset>
@@ -384,7 +384,7 @@
                 </section>
               </template>
               <!-- C4: any bill, not only the two that carry the card. -->
-              <p class="help" x-show="appGap(b)"><span x-text="appGap(b)"></span> <a href="/guide/app-vs-bill">Why the app and the bill differ</a></p>
+              <p class="help" x-show="appGap(b)"><span x-text="appGap(b)"></span> <a href="/guide/app-vs-bill" target="_blank" rel="noopener noreferrer">Why the app and the bill differ<span class="sr-only"> (opens in a new tab)</span></a></p>
 
               <!-- B2 (Fred, 3 Dec 2026): the bill numbers only matter once PR shows, so they sit under the answer, not above it. -->
               <details class="inputs" :open="b.openBill" @toggle="b.openBill = $event.target.open">
@@ -398,7 +398,7 @@
                   <p class="warn wide" role="status" x-show="warnText(b, 'sent')" x-text="warnText(b, 'sent')"></p>
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Bought and sent</summary>
                     <p class="help">A net metering bill has two lines: "Delivered" (kWh you bought from the grid) and "Received" (kWh you exported). If nothing was exported, enter 0.</p>
-                  <p class="help"><a href="/guide/read-your-bill#metering">Where is this on my bill?</a> Look for the metering information: the kWh between the previous and present readings, for import and for export.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#metering" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Look for the metering information: the kWh between the previous and present readings, for import and for export.</p></details></div>
 
                   <!-- Amounts or per kWh: some utilities print only the peso amount for each charge (owner feedback, 4 Oct 2026). -->
                   <div class="wide seg-row">
@@ -438,10 +438,10 @@
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
                     <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
                     <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought. If you typed the export credit from your bill, SCND uses that amount instead of kWh sent times the rate.</p>
-                  <p class="help"><a href="/guide/read-your-bill#variable">Where is this on my bill?</a> Add the lines that show a rate per kWh times your kWh (<a href="/guide/read-your-bill#variable">variable charges</a>). Leave out the <a href="/guide/read-your-bill#fixed">fixed charges</a>. The <a href="/guide/read-your-bill#export">net-metering lines</a> give the export credit rate, the export credit and the credit brought forward.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#variable" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Add the lines that show a rate per kWh times your kWh (<a href="/guide/read-your-bill#variable" target="_blank" rel="noopener noreferrer">variable charges<span class="sr-only"> (opens in a new tab)</span></a>). Leave out the <a href="/guide/read-your-bill#fixed" target="_blank" rel="noopener noreferrer">fixed charges<span class="sr-only"> (opens in a new tab)</span></a>. The <a href="/guide/read-your-bill#export" target="_blank" rel="noopener noreferrer">net-metering lines<span class="sr-only"> (opens in a new tab)</span></a> give the export credit rate, the export credit and the credit brought forward.</p></details></div>
 
                   <label class="wide">Total amount due (₱, optional)
-                  <span class="hint">The current charges for this period, not the total with unpaid earlier bills. <a href="/guide/read-your-bill#total">Where is this on my bill?</a></span>
+                  <span class="hint">The current charges for this period, not the total with unpaid earlier bills. <a href="/guide/read-your-bill#total" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a></span>
                   <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
                   <!-- A1 (Fred, 3 Dec 2026): optional, overrides the carry-in SCND works out from the earlier bills. -->
                   <label class="wide">Credit carried from last bill (₱, optional)
@@ -749,13 +749,20 @@
        Copy is the owner's own draft (2 Oct 2026). Prints with nothing: main.sheet-open hides everything but #findings. -->
   <aside class="card tipjar" x-show="showSheet && sheet" aria-label="Tips">
     <p>SCND is free. Tips cover the hosting that keeps it that way.</p>
-    <p class="tip-links"><a :href="kofiHref" x-show="kofiHref" target="_blank" rel="noopener noreferrer">Tip on Ko-fi</a></p>
+    <!-- Icon buttons (Fred, 4 Dec 2026). Ko-fi glyph: Simple Icons, CC0 file, inline so nothing is requested; "Ko-fi" is Ko-fi's trademark and
+         Ko-fi lets creators use its logo to promote their own page. QR glyph: drawn for SCND, deliberately no scheme logo (BSP: InstaPay logo
+         on person-to-person codes, red-blue-yellow QR Ph logo on merchant codes; BSP 2024 E-payments report, read 4 Dec 2026). -->
+    <div class="tip-actions">
+      <a :href="kofiHref" x-show="kofiHref" class="tip-btn tip-kofi" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg><span>Ko-fi</span><span class="sr-only">Tip on Ko-fi (opens in a new tab)</span></a>
+      <template x-if="qrOk">
+        <button type="button" class="tip-btn tip-qr" @click="toggleQr()" :aria-expanded="qrOpen ? 'true' : 'false'" aria-controls="tipQr"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M3 3h8v8H3zm2 2v4h4V5zm10-2h6v0h0v8h-8V3zm0 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm0-8h2v2H5zm12 0h2v2h-2zM5 15h2v2H5zm8-2h3v3h-3zm5 0h3v2h-3zm-5 5h2v3h-2zm4-2h4v5h-3v-2h-1z"/></svg><span>Scan to tip</span></button>
+      </template>
+    </div>
     <template x-if="qrOk">
-    <details class="qr">
-      <summary>Or scan with GCash or Maya (QR Ph)</summary>
-      <img :src="qrSrc" width="720" height="953" alt="QR Ph code for tips. Scan it with GCash, Maya or a bank app." decoding="async">
-      <p class="help" x-show="payeeName">Payee name on scan: <b x-text="payeeName"></b></p>
-    </details>
+      <div id="tipQr" class="tip-qr-panel" x-show="qrOpen">
+        <img :src="qrSrc" width="720" height="953" alt="InstaPay QR code for tips. Scan it with GCash, Maya or a bank app." decoding="async">
+        <p class="help" x-show="payeeName">Payee name on scan: <b x-text="payeeName"></b></p>
+      </div>
     </template>
   </aside>
 
@@ -763,7 +770,7 @@
        fine print in two folds, then one short credit line and the sign-off. -->
   <footer class="foot">
     <p class="foot-links">
-      <a :href="feedbackHref" x-show="feedbackHref" target="_blank" rel="noopener noreferrer">Give feedback</a>
+      <a :href="feedbackHref">Give feedback</a>
       <!-- No Ko-fi link here (Fred, 3 Dec 2026): the tip ask shows only in the tip box, after the owner has their findings sheet. -->
       <!-- Shares the site address only (Web Share API, or the clipboard where that is missing). Nothing typed goes with it. -->
       <button type="button" class="link foot-share" @click="shareSite()">Share SCND</button>
@@ -773,21 +780,21 @@
          contact@alfredbalaga.com added by Fred, 14 Nov 2026 (ticket #47), for issues, feedback and security reports.
          One line under the links, so the bill-number warning is read before the form opens. Who runs SCND and the
          deletion route are in the Feedback bullet in "Privacy and limits". -->
-    <p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback.</p>
+    <p class="foot-note">Feedback opens an email to <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>. Please leave bill and account numbers out.</p>
     <nav class="foot-guides" aria-label="Guides">
       <b>Guides</b>
-      <a href="/guide/read-your-bill">Read your bill</a>
-    <a href="/guide/net-metering-bill">Why your bill is not zero</a>
-      <a href="/guide/app-vs-bill">App vs bill</a>
-      <a href="/guide/performance-ratio">What PR means</a>
-      <a href="/guide/method">How SCND works</a>
-      <a href="/guide/solar-quote-check">Check a solar quote</a>
-      <a href="/guide/about">About SCND</a>
+      <a href="/guide/read-your-bill" target="_blank" rel="noopener noreferrer">Read your bill<span class="sr-only"> (opens in a new tab)</span></a>
+    <a href="/guide/net-metering-bill" target="_blank" rel="noopener noreferrer">Why your bill is not zero<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/app-vs-bill" target="_blank" rel="noopener noreferrer">App vs bill<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/performance-ratio" target="_blank" rel="noopener noreferrer">What PR means<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/method" target="_blank" rel="noopener noreferrer">How SCND works<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/solar-quote-check" target="_blank" rel="noopener noreferrer">Check a solar quote<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/about" target="_blank" rel="noopener noreferrer">About SCND<span class="sr-only"> (opens in a new tab)</span></a>
     </nav>
     <!-- Pre-launch audit H-5 (2 Oct 2026). Facts behind this copy: wrangler.jsonc (static assets only, no Worker script since
          14 Nov 2026, ticket #37, so no code of SCND's sees the IP), public/js/weather.js (the only outbound calls, location
          rounded to 0.1 degree), app.js theme (localStorage key scnd-theme) and the opt-in kept copy (key scnd-data, data.js,
-         ticket #43, 14 Nov 2026), FEEDBACK_URL (Google Form), Cloudflare Web
+         ticket #43, 14 Nov 2026), feedback.js (mailto draft, Fred 4 Dec 2026), Cloudflare Web
          Analytics beacon (dashboard setting, allowed in public/_headers; audit M-10). No claim here about regulation, rates or programs. -->
     <details class="fine" id="privacy">
       <summary>Privacy and limits</summary>
@@ -799,8 +806,8 @@
         <li>So SCND opens without a signal, your browser keeps a copy of this site's own files (pages, scripts, fonts, sun data). Your bills are never part of it.</li>
         <li>The site is served by Cloudflare, which sees your IP address to deliver the page, like any web host. SCND runs no server code of its own, so nothing of SCND's sees, logs or stores it.</li>
         <li>Cloudflare Web Analytics counts page views and basic technical details such as country, browser type and page load time. It uses no cookies and does not follow you across sites. SCND sends it nothing you type. Cloudflare's own privacy policy applies to those counts.</li>
-        <li>Feedback goes through a Google Form. Answers are stored in Google Forms and read only by Alfred Balaga, who runs SCND as a personal project. Name and email are optional. For a data question, or to have a feedback answer deleted, use "Give feedback" and include the name or email you gave, or email <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>. The same address takes security reports (<a href="/.well-known/security.txt">security.txt</a>).</li>
-        <li>The Ko-fi link and the tip QR are plain links and a picture from this site. Nothing is sent to Ko-fi unless you open its page, and then Ko-fi's own privacy policy applies.</li>
+        <li>Feedback is an email to <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>, read only by Alfred Balaga, who runs SCND as a personal project. "Give feedback" opens a draft in your own mail app with the page you were on and your browser name filled in, so you can see and delete them before you send. Nothing is sent until you send it, and SCND adds none of your system details or bills. For a data question, or to have an email deleted, write to the same address. It also takes security reports (<a href="/.well-known/security.txt">security.txt</a>).</li>
+        <li>The Ko-fi icon is a plain link, and the QR is a picture from this site that opens when you tap "Scan to tip". Nothing is sent to Ko-fi unless you open its page, and then Ko-fi's own privacy policy applies.</li>
       </ul>
       <h2>Limits</h2>
       <p>SCND estimates from your own figures and public sun data, and sun data can be off by 5 to 10% for one place and month. Each result is a screening check that gives you questions for your installer. It does not replace an engineering inspection or a financial or legal opinion, and it judges no installer or product.</p>
@@ -814,7 +821,7 @@
       <summary>Data sources and credits</summary>
       <p>The sun data was obtained from the National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project, funded through the NASA Earth Science Division.</p>
       <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, from the Himawari satellite.</p>
-      <p><a href="/guide/method">How SCND uses each source</a></p>
+      <p><a href="/guide/method" target="_blank" rel="noopener noreferrer">How SCND uses each source<span class="sr-only"> (opens in a new tab)</span></a></p>
     </details>
     <!-- Source link (Fred, 27 Nov 2026): the repo is public under AGPL-3.0 (LICENSE), whose section 13 asks a networked
          copy to offer its source to users. Kept in view, next to the data credits. -->
