@@ -60,3 +60,19 @@ Three commits on top of the original six, all on the same branch and pull reques
 **Ko-fi icon.** Ko-fi's official creator kit sits on a host the sandbox proxy blocks (HTTP 403), so I used the Simple Icons Ko-fi glyph (the file is CC0; the Ko-fi mark itself is Ko-fi's trademark, and Ko-fi's help centre says creators may use its logo to promote their own page). It is inline SVG, in Ko-fi's red `#FF5E5B`, so nothing is requested. If you prefer the official PNG cup, download it from https://more.ko-fi.com/brand-assets and I will swap it in.
 
 Merge order is unchanged: these three come after T7 in the history, so a merge up to `e4748df` still leaves them out.
+
+## 4 Dec 2026: Fred's decisions, built
+
+Three more commits on the same branch, all in PR #63 (merge the PR as one; they come after the tip-button commit and do not depend on each other except for the `sw.js` build hash, so keep the order):
+
+1. `791a86c` Home title, `public/robots.txt`, About bio version B.
+2. `fd55e89` T2 satellite hourly fill (`calc.dailyFromHourly`, `weather.js` fetches hourly). About 217 KB gzipped per weather call instead of 10 KB.
+3. The docs commit that records the decisions (`NEXT.md`, `SOURCE-HEALTH.md`, `DEPLOY-GATE.md`, the spike doc, this file).
+
+Closed with no code: no keyboard shortcuts; the plain QR glyph stays; HSTS checked live, one header.
+
+**Still Fred's:**
+- Global Solar Atlas monthly GHI for Iloilo, Cebu and Bacolod (T3 check).
+- Cloudflare: turn off non-production branch builds (`docs/DEPLOY-GATE.md` step 4), so PRs stop showing a red Cloudflare check.
+- After merge: one weather check on the live site for a Manila bill from October 2026 should read both sources. A bill that reaches the last two weeks still says "one source only" (Open-Meteo has not delivered those days yet).
+- Earlier items unchanged: phone smoke test, #52 DNS items, `/impeccable` re-score after the first-run test.
