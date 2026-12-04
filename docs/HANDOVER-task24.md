@@ -41,3 +41,22 @@ The commits are linear and each one's `sw.js` build hash matches its files, so m
 - T2: `docs/satellite-gap-spike-2026-12-03.md` (tables, mask test, cost).
 - T3 to T7: the status lines under each ticket in `docs/NEXT.md` section 24.
 - Re-run the spike: `NODE_USE_ENV_PROXY=1 node scripts/satellite-spike.mjs > out.json`.
+
+## Added after review feedback (4 Dec 2026)
+
+Three commits on top of the original six, all on the same branch and pull request.
+
+| Commit | What |
+| --- | --- |
+| `8cff6fb` | Guide links in the app open in a new tab (`rel="noopener noreferrer"`, screen-reader note, small icon). Reason: a bill typed into the form lives in memory, so leaving the page loses it unless "keep my data" is ticked; a side panel does not fit a phone. Guide pages keep same-tab links to each other. |
+| `1e0691e` | "Give feedback" is a `mailto:` to contact@alfredbalaga.com with the subject ("SCND feedback"), a prompt, the page and the browser name filled in (`public/js/feedback.js`, 5 tests). Nothing typed into SCND is included. The address also shows in the footer for people with no mail app. Privacy text and README updated; the Google Form is retired. |
+| (this one) | Ko-fi and QR tip links are icon buttons with a visible word each ("Ko-fi", "Scan to tip"). |
+
+**Needs your decision, the QR Ph logo.** I did not use a QR Ph logo.
+- BSP's 2024 E-payments report says person-to-person transfers now use **InstaPay QR** (InstaPay logo in the centre), and the **red-blue-yellow QR Ph logo** is for merchant payments. Your code (`public/assets/qr-ph.png`) is a person's GCash InstaPay code, so the QR Ph logo would label it wrongly.
+- BSP publishes no downloadable logo kit that I could find. The only PNGs the search returned were copies on news sites, which are not licensed for reuse.
+- The QR button uses a plain QR glyph drawn for SCND. The image alt text now says "InstaPay QR code". If you want the QR Ph mark anyway (for example if you switch to a merchant QR), send the file from BSP or your bank and I will add it.
+
+**Ko-fi icon.** Ko-fi's official creator kit sits on a host the sandbox proxy blocks (HTTP 403), so I used the Simple Icons Ko-fi glyph (the file is CC0; the Ko-fi mark itself is Ko-fi's trademark, and Ko-fi's help centre says creators may use its logo to promote their own page). It is inline SVG, in Ko-fi's red `#FF5E5B`, so nothing is requested. If you prefer the official PNG cup, download it from https://more.ko-fi.com/brand-assets and I will swap it in.
+
+Merge order is unchanged: these three come after T7 in the history, so a merge up to `e4748df` still leaves them out.

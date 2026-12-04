@@ -42,8 +42,8 @@ test('html: the only Ko-fi link is in the tip box after the findings sheet, none
 test('html: the tip block sits after the findings sheet, so it never shows on landing or above the results', () => {
   assert.ok(html.indexOf('class="card tipjar"') > html.indexOf('id="findings"'));
   assert.match(html, /class="card tipjar" x-show="showSheet && sheet"/);
-  assert.match(html, /<template x-if="qrOk">\s*<details class="qr">/);   // the image is not requested until the probe finds the file
-  assert.match(html, /<img :src="qrSrc"[^>]* alt="QR Ph code/);
+  assert.match(html, /<template x-if="qrOk">/);   // the QR button and image are not drawn until the probe finds the file
+  assert.match(html, /<img :src="qrSrc"[^>]* alt="[^"]*QR[^"]*code/);
 });
 
 // Pre-launch audit M-6, M-7, M-11 (2 Oct 2026).
@@ -266,4 +266,33 @@ test('app page: every guide link opens in a new tab, hardened, and says so', () 
 });
 test('guide pages keep same-tab links to each other (reading flow)', () => {
   for (const f of guides) assert.doesNotMatch(readFileSync(new URL(f, guideDir), 'utf8'), /href="\/guide\/[^"]*"[^>]*target="_blank"/, f);
+});
+
+// Feedback 4 Dec 2026: the tip links become icons. Ko-fi: the Simple Icons glyph (CC0 file; "Ko-fi" is Ko-fi's trademark and Ko-fi
+// lets creators use its logo to promote their own page), inline so nothing is requested. QR: a plain QR glyph drawn for SCND, with no
+// scheme logo: BSP uses the InstaPay logo on person-to-person codes and the red-blue-yellow QR Ph logo for merchants (BSP 2024
+// E-payments report), and this is a person's code. Both icons carry a visible word, and the QR one is a real toggle button.
+test('tip icons: Ko-fi and QR are inline SVG icon buttons with visible labels, hardened, and no picture requested', () => {
+  const tip = html.slice(html.indexOf('<aside class="card tipjar"'), html.indexOf('</aside>', html.indexOf('<aside class="card tipjar"')));
+  const kofi = tip.match(/<a :href="kofiHref"[\s\S]*?<\/a>/)[0];
+  assert.match(kofi, /class="tip-btn tip-kofi"/);
+  assert.match(kofi, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(kofi, /<svg [^>]*aria-hidden="true"/);
+  assert.match(kofi, /<span>Ko-fi<\/span>/);
+  assert.match(kofi, /<span class="sr-only">Tip on Ko-fi \(opens in a new tab\)<\/span>/);
+  const qrBtn = tip.match(/<button type="button" class="tip-btn tip-qr"[\s\S]*?<\/button>/)[0];
+  assert.match(qrBtn, /@click="toggleQr\(\)"/);
+  assert.match(qrBtn, /:aria-expanded="qrOpen \? 'true' : 'false'"/);
+  assert.match(qrBtn, /aria-controls="tipQr"/);
+  assert.match(qrBtn, /<svg [^>]*aria-hidden="true"/);
+  assert.match(qrBtn, /<span>Scan to tip<\/span>/);
+  assert.match(tip, /<div id="tipQr" class="tip-qr-panel" x-show="qrOpen">/);
+  assert.doesNotMatch(tip, /<img [^>]*src="https?:/);
+  assert.doesNotMatch(tip.replace(/<!--[\s\S]*?-->/g, ''), /QR Ph logo|qrph|red-blue-yellow/i, 'no scheme logo in the markup');
+  assert.match(app, /\n    toggleQr\(\) \{/);
+});
+test('tip icons: the CSS gives each button a 44 px tap target and drops the new-tab arrow', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.tip-btn \{[^}]*min-height:44px/);
+  assert.match(css, /\.tipjar a\.tip-btn::after \{ display:none; \}/);   // no new-tab arrow on top of the Ko-fi icon
 });

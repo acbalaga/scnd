@@ -131,6 +131,7 @@ document.addEventListener('alpine:init', () => {
     qrSrc: QR_PH_SRC,
     payeeName: PAYEE_NAME && !/^\[.*\]$/.test(PAYEE_NAME) ? PAYEE_NAME : '',
     qrOk: false,
+    qrOpen: false,
     qrProbed: false,
     showSheet: false,
     weather: { status: 'idle', sat: null, nasa: null, satBase: null, nasaBase: null, errors: [], noAnswer: false },
@@ -400,6 +401,7 @@ document.addEventListener('alpine:init', () => {
       if (n === 1) { this.openSetup(); this.$nextTick(() => this.scrollTo('setup')); return; }
       this.scrollTo('bills');
     },
+    toggleQr() { this.qrOpen = !this.qrOpen; },
     openSheet() { this.showSheet = true; this.probeQr(); this.$nextTick(() => this.scrollTo('findings')); },
     toggleSheet() { if (this.showSheet) this.showSheet = false; else this.openSheet(); },
     openIfOutage(el, b) { el.open = num(b.outageHours) > 0; },
