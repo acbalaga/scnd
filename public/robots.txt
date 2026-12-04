@@ -1,0 +1,6 @@
+# SCND robots.txt (Fred, 4 Dec 2026). Cloudflare's managed robots.txt stays on and is prepended to this file, so its
+# content signals and AI-crawler rules come first (Cloudflare docs, managed robots.txt, changelog 2 Jul 2025).
+User-agent: *
+Allow: /
+
+Sitemap: https://myscnd.app/sitemap.xml

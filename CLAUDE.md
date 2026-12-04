@@ -15,10 +15,10 @@ Owner: Fred (Alfred Balaga), renewable energy O&M practitioner. Personal project
 
 ## Irradiance sources (decided, 29 Sep 2026; see README "Spike 2 result")
 
-- **Typical year (F1 expected yield):** NASA POWER climatology, pre-computed into `public/data/ph-grid.json` by a build script. Within ±5% of Global Solar Atlas in the wet season, but reads up to ~8% low in the dry season (Laoag, Davao), so the dry-season amber band is wider.
+- **Typical year (F1 expected yield):** NASA POWER climatology, pre-computed into `public/data/ph-grid.json` by a build script, then scaled at each 0.1° point to Global Solar Atlas annual GHI (`public/data/gsa-fix.json`, `scripts/apply-gsa.mjs`; Fred, 4 Dec 2026). The monthly shape stays NASA's; where it still differs from GSA for 3+ months in a row the app shows a dated caution (mainly Laoag, Dec to Mar). The dry-season amber band is wider because NASA read low in the dry season (spike 2).
 - **Actual-month weather index (F4):** Open-Meteo satellite API (Himawari, 5 km), used only as a ratio to its own climatology so its +4 to +13% absolute bias cancels. Cross-check each month against NASA POWER; if the two weather indices differ by more than 5 points, label the weather call "uncertain".
 - **Not used:** PVGIS (SARAH-3 does not cover the Philippines; ERA5 only), Open-Meteo archive/reanalysis (weakest month-to-month agreement, +12% bias in Manila).
-- **Global Solar Atlas** is the validation reference only. Do not use its API in the app or in build scripts until Fred confirms its terms allow it.
+- **Global Solar Atlas:** data is CC BY 4.0 (credit text in the app footer and method guide), but its terms forbid automated access ("any robot, spider or other automatic device"). Fred downloads the country GIS data by hand; build scripts read only that local download (`scripts/gsa-points.py`). Never fetch from globalsolaratlas.info or its API in code, scripts or by agent.
 
 ## Stack
 

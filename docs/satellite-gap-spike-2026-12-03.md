@@ -83,3 +83,5 @@ Switching the satellite request from the daily sum to hourly with share fill is 
 - **Adopt hourly with share fill** (about 217 KB gzipped instead of 10 KB, 10 of 10 months for the six cities, no new bias on the mask test). Build as its own ticket with golden tests first.
 - **Keep the daily sum and NASA fallback** (the app stays as is; Manila weather calls stay NASA only, "inferred", and cannot mark a month lower). Cost: nothing to build, and the monthly source-health run keeps reporting the gap.
 - **Ask Open-Meteo why first** and decide after. Cheap, and it would say whether the hours come back on their own.
+
+**Decided 4 Dec 2026: Fred adopted hourly with share fill.** Built in `calc.js` (`hourProfile`, `dailyFromHourly`) and `weather.js`; see task 24 T2 in `docs/NEXT.md`.

@@ -520,3 +520,76 @@ test('whatMoved golden: the figure with the biggest relative change since the la
   assert.equal(c.whatMoved(before, null), null);
   assert.equal(c.whatMoved({ rImport: 12, rExport: 9.7, other: NaN }, before), null);
 });
+
+// ---- T2 (Fred, 4 Dec 2026): Himawari day totals rebuilt from hourly data ----
+// Since 1 Jan 2026 the satellite's hourly series has null hours near sunrise and sunset at some points, and the API's
+// daily sum is null for the whole day if any hour is. SCND now sums the hours itself and scales a day with a few null hours
+// by the typical share of daily sun those hours carry (docs/satellite-gap-spike-2026-12-03.md).
+const iso = (d, h) => `${d}T${String(h).padStart(2, '0')}:00`;
+// A clear-sky-like day shape, W/m2 by local hour: zero at night, peak at noon.
+const SHAPE = Array.from({ length: 24 }, (_, h) => (h < 6 || h > 18 ? 0 : Math.round(1000 * Math.sin(Math.PI * (h - 5.5) / 13.5))));
+const dayOf = (date, scale = 1, nulls = []) => Object.fromEntries(SHAPE.map((v, h) => [iso(date, h), nulls.includes(h) ? null : v * scale]));
+const shapeKwh = SHAPE.reduce((a, v) => a + v, 0) / 1000;
+
+test('hourly fill: constants are the ones the spike tested', () => {
+  assert.deepEqual(c.HOURLY_FILL, { maxDaylightNulls: 4, minValidShare: 0.7, dayFrom: 6, dayTo: 18 });
+});
+test('hourly fill golden: a complete day is the plain sum of its hours, in kWh/m2', () => {
+  const h = { ...dayOf('2024-01-10'), ...dayOf('2026-01-10', 0.8) };
+  const d = c.dailyFromHourly(h, c.hourProfile(h));
+  near(d['2024-01-10'], shapeKwh, 1e-9);
+  near(d['2026-01-10'], 0.8 * shapeKwh, 1e-9);
+});
+test('hourly fill golden: null hours at sunrise and sunset are filled by their typical share, exactly for a typical shape', () => {
+  const h = { ...dayOf('2024-01-10'), ...dayOf('2025-01-10'), ...dayOf('2026-01-12', 0.7, [6, 7, 18, 19]) };
+  const d = c.dailyFromHourly(h, c.hourProfile(h));
+  near(d['2026-01-12'], 0.7 * shapeKwh, 1e-9);
+});
+test('hourly fill: more than 4 null daylight hours, or valid hours under 70% of a typical day, gives no total', () => {
+  const h = { ...dayOf('2024-03-01'), ...dayOf('2026-03-02', 1, [6, 7, 8, 17, 18]), ...dayOf('2026-03-03', 1, [10, 11, 12, 13]) };
+  const p = c.hourProfile(h), d = c.dailyFromHourly(h, p);
+  assert.equal(d['2026-03-02'], null);   // 5 daylight hours null
+  const share = [10, 11, 12, 13].reduce((a, k) => a + p[2][k], 0);
+  assert.ok(share > 0.3, `midday share ${share}`);
+  assert.equal(d['2026-03-03'], null);   // 4 hours, but they carry over 30% of the day
+});
+test('hourly fill: null hours at night do not count against the cap, and an hour missing from the series counts as null', () => {
+  const night = dayOf('2026-01-14', 1, [0, 1, 2, 3, 4, 20, 21, 22, 23]);
+  const short = dayOf('2026-01-15'); delete short[iso('2026-01-15', 7)];
+  const h = { ...dayOf('2024-01-10'), ...night, ...short };
+  const d = c.dailyFromHourly(h, c.hourProfile(h));
+  near(d['2026-01-14'], shapeKwh, 1e-9);
+  near(d['2026-01-15'], shapeKwh, 1e-9);   // hour 7 missing, filled from the typical share
+});
+test('hourly fill: the typical profile uses only complete days in the 2020 to 2025 baseline', () => {
+  const odd = Object.fromEntries(Object.entries(dayOf('2026-01-20')).map(([k, v]) => [k, Number(k.slice(11, 13)) === 12 ? v * 3 : v]));
+  const p = c.hourProfile({ ...dayOf('2024-01-10'), ...odd, ...dayOf('2025-01-11', 1, [7]) });
+  near(p[0].reduce((a, v) => a + v, 0), 1, 1e-12);
+  near(p[0][12], SHAPE[12] / (shapeKwh * 1000), 1e-12);   // 2026 and the day with a null are left out
+  assert.equal(p[5], null);   // no complete June day: no profile for June
+});
+test('hourly fill: with no profile for that month, only complete days get a total', () => {
+  const h = { ...dayOf('2026-06-01'), ...dayOf('2026-06-02', 1, [6]) };
+  const d = c.dailyFromHourly(h, c.hourProfile(h));
+  near(d['2026-06-01'], shapeKwh, 1e-9);
+  assert.equal(d['2026-06-02'], null);
+});
+test('hourly fill: junk in, error out', () => {
+  assert.ok(c.isError(c.dailyFromHourly(null, [])));
+  assert.ok(c.isError(c.dailyFromHourly({}, null)));
+  assert.deepEqual(c.hourProfile({}), Array(12).fill(null));
+});
+test('hourly fill on real data: Manila, January, sunrise and sunset hours blanked, monthly mean within 1% of the true one', () => {
+  const fx = JSON.parse(readFileSync(new URL('./fixtures-himawari-manila-jan.json', import.meta.url), 'utf8')).hourly;
+  const truth = c.dailyFromHourly(fx, c.hourProfile(fx));
+  const masked = Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, k.startsWith('2025') && [6, 7, 18, 19].includes(Number(k.slice(11, 13))) ? null : v]));
+  const est = c.dailyFromHourly(masked, c.hourProfile(fx));
+  const days = Object.keys(truth).filter((d) => d.startsWith('2025-01'));
+  assert.equal(days.length, 31);
+  assert.ok(days.every((d) => Number.isFinite(est[d])), 'every masked day still gets a total');
+  const mean = (o) => days.reduce((a, d) => a + o[d], 0) / days.length;
+  const bias = mean(est) / mean(truth) - 1;
+  assert.ok(Math.abs(bias) < 0.01, `monthly bias ${(bias * 100).toFixed(2)}%`);
+  const worst = Math.max(...days.map((d) => Math.abs(est[d] / truth[d] - 1)));
+  assert.ok(worst < 0.06, `worst day ${(worst * 100).toFixed(1)}%`);
+});

@@ -27,6 +27,16 @@ Menu names were taken from Cloudflare's docs, not from the dashboard. If they di
 
 GitHub > `acbalaga/scnd` > Settings > Branches (or Rules) > add a rule for `main`: require the `node-test` status check to pass before merging. GitHub may not offer this on a private repository on the free plan. Step 2 is the gate that matters either way.
 
+## 4. Branch builds off (Fred, decided 4 Dec 2026)
+
+Workers Builds also builds every pushed branch that is not `main`. Those builds fail on pull requests (the preview URLs are off since 2 Oct 2026), so every PR shows a red Cloudflare check next to the green `node-test`. Fred turns them off:
+
+1. Cloudflare dashboard > Workers & Pages > `scnd` > Settings > Build > Branch control.
+2. Untick builds for non-production branches. Leave the production branch as `main`.
+3. Save. The next PR should show `node-test` only.
+
+The test workflow (step 1) still runs on every branch, so nothing is lost. Menu names are from Cloudflare's docs; if they differ, the setting is "Enable non-production branch builds".
+
 ## What the tests also guard
 
 - `test/vendor.test.mjs`: the vendored Alpine file is byte-identical to the npm release named in its header. Changing it is a dependency change (ask Fred).

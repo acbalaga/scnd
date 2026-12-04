@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SCND: your second meter</title>
+<title>SCND: free rooftop solar check for the Philippines</title>
 <meta name="description" content="A free, private checker for Philippine rooftop solar. Your numbers stay in your browser.">
 <link rel="canonical" href="https://myscnd.app/">
 <!-- Share preview for Facebook, LinkedIn and others. Image made by scripts/gen-og.mjs. -->
@@ -230,9 +230,9 @@
     </div>
 
     <div class="flag" x-show="ready && lowDiffuse"><strong>Read this location with care.</strong> Sun here is very clear from February to April, and the data source tends to read low in the dry months. Treat the dry-season expected yield as a range, not a single number.</div>
-    <!-- Source: NASA POWER sun data is natively 1 degree; Metro Manila sat on a cell edge and read 10 to 23% too sunny from Oct to Mar
-         against Global Solar Atlas until fixed (docs/NEXT.md P0-2, 14 Nov 2026). Other edge locations are unchecked (Fred, 3 Dec 2026). -->
-    <div class="flag" role="status" x-show="ready && edgeCaution"><strong>Read this location with care.</strong> It sits close to the edge of one of the 1° squares the sun data comes in. Squares can differ by 10% or more, so expected output and PR here may read high or low. Treat them as a range until a closer check is possible.</div>
+    <!-- Source: Global Solar Atlas 2.0 country data, downloaded 4 Dec 2026 (docs/gsa-check-2026-12-04.md, task 24 T3, Fred).
+         Text and rule: app.js sunNote, grid.js SUN_RUN. Replaces the 3 Dec cell-edge note. -->
+    <div class="flag" role="status" x-show="ready && sunRun"><strong>Read this location with care.</strong> <span x-text="sunNote"></span></div>
     <div class="flag" x-show="ready && clipping"><strong>Panels are much bigger than the inverter (DC/AC above 1.3).</strong> On sunny days the inverter caps output, so a lower PR in bright months can be normal.</div>
   </section>
 
@@ -820,12 +820,14 @@
     <details class="fine">
       <summary>Data sources and credits</summary>
       <p>The sun data was obtained from the National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project, funded through the NASA Earth Science Division.</p>
+      <!-- GSA credit: the citation text its terms of use ask for (globalsolaratlas.info/support/terms-of-use, read 4 Dec 2026). -->
+      <p>Typical-year sun is scaled to data obtained from the <a href="https://globalsolaratlas.info" target="_blank" rel="noopener noreferrer">Global Solar Atlas 2.0</a>, a free, web-based application developed and operated by the company Solargis s.r.o. on behalf of the World Bank Group, utilizing Solargis data, with funding provided by the Energy Sector Management Assistance Program (ESMAP), licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
       <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, from the Himawari satellite.</p>
       <p><a href="/guide/method" target="_blank" rel="noopener noreferrer">How SCND uses each source<span class="sr-only"> (opens in a new tab)</span></a></p>
     </details>
     <!-- Source link (Fred, 27 Nov 2026): the repo is public under AGPL-3.0 (LICENSE), whose section 13 asks a networked
          copy to offer its source to users. Kept in view, next to the data credits. -->
-    <p class="foot-data">Sun data: <a href="https://power.larc.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA POWER</a>. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). <a href="https://github.com/acbalaga/scnd" target="_blank" rel="noopener noreferrer">Source code</a> (AGPL-3.0).</p>
+    <p class="foot-data">Sun data: <a href="https://power.larc.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA POWER</a>, scaled to <a href="https://globalsolaratlas.info" target="_blank" rel="noopener noreferrer">Global Solar Atlas</a> (CC BY 4.0). <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> (CC BY 4.0). <a href="https://github.com/acbalaga/scnd" target="_blank" rel="noopener noreferrer">Source code</a> (AGPL-3.0).</p>
     <p class="foot-sign"><img src="/icons/logo.svg" width="48" height="22" alt=""><span>Your second meter for rooftop solar.</span></p>
   </footer>
 </main>
