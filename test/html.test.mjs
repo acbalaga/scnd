@@ -19,13 +19,12 @@ test('html: share preview tags are present and the image is an absolute URL to a
 // Tip line and footer (2 Oct 2026): plain links only, hidden when their constant is empty, no third-party embed.
 const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 
-test('html: tip and feedback links are plain, hardened, and driven by constants', () => {
+test('html: tip links are plain, hardened, and driven by constants (feedback is a mailto, see feedback.test.mjs)', () => {
   assert.match(app, /const KOFI_URL = 'https:\/\/ko-fi\.com\/alfredbalaga';/);
   assert.match(app, /const QR_PH_SRC = '\/assets\/qr-ph\.png';/);
   assert.match(app, /const PAYEE_NAME = '/);
-  assert.match(app, /const FEEDBACK_URL = '/);
   const anchors = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
-  assert.ok(anchors.length >= 2, 'feedback and the tip-box Ko-fi link');
+  assert.ok(anchors.length >= 1, 'at least the tip-box Ko-fi link');
   for (const a of anchors) assert.match(a, /rel="noopener noreferrer"/);
   for (const a of anchors.filter((x) => /kofiHref|feedbackHref/.test(x))) assert.match(a, /x-show="(kofiHref|feedbackHref)( && [^"]+)?"/);
   assert.doesNotMatch(html, /ko-fi\.com\/widget|storage\.ko-fi|<iframe/i);
@@ -64,8 +63,8 @@ test('html: there is a 404 page with a way home, and wrangler serves it', () => 
 test('html: the footer says who runs SCND and where a data question goes', () => {
   const foot = html.slice(html.indexOf('<footer class="foot">'));
   assert.match(foot, /Alfred Balaga, who runs SCND as a personal project/);
-  assert.match(foot, /to have a feedback answer deleted, use "Give feedback"/);
-  assert.match(foot, /<p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback\.<\/p>/);
+  assert.match(foot, /to have an email deleted/);
+  assert.match(foot, /<p class="foot-note">Feedback opens an email to <a href="mailto:contact@alfredbalaga\.com">contact@alfredbalaga\.com<\/a>\. Please leave bill and account numbers out\.<\/p>/);
 });
 
 test('html: the footer links to the source code and names its licence (AGPL-3.0 section 13)', () => {

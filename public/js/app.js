@@ -9,6 +9,7 @@ import { EXAMPLES, exampleBills } from './examples.js';
 import { reminderIcs, nextReminderDate } from './reminder.js';
 import { CITIES } from './cities.js';
 import { satelliteGaps } from './sources.js';
+import { feedbackMailto } from './feedback.js';
 import { findings, MIN_DEGRADATION_PAIRS, PAYBACK_MIN_DAYS } from './findings.js';
 
 const { num, NUM_FIELDS } = engine;
@@ -71,10 +72,7 @@ const HYBRID_FLAG_TEXT = {
   grid_charging: 'The battery took in more energy than the solar left over after export, so some of it came from the grid. That can be a charge schedule or backup mode setting. Worth checking it is what you intended.',
 };
 
-// Feedback: a link to Fred's Google Form (SCND Beta Feedback, set 30 Sep 2026). The footer link only shows when this is set.
-// It is a plain link the user chooses to click (no request from this page). The form is Google's, so the footer
-// asks people not to type bill or account numbers into it. Name and email in the form are optional.
-const FEEDBACK_URL = 'https://forms.gle/uaUyhAR2PLqakpME8';
+// Feedback (Fred, 4 Dec 2026): an email to contact@alfredbalaga.com, drafted by feedback.js. It replaced the Google Form (30 Sep 2026).
 
 // Tip links (2 Oct 2026). Plain links the owner chooses to open: no Ko-fi widget, no script, no request from this page.
 // The QR is a picture served from this site (public/assets/qr-ph.png, added by hand); it is probed once when the findings
@@ -129,7 +127,6 @@ document.addEventListener('alpine:init', () => {
     keep: false,
     keepOk: false,
     keepMsg: '',
-    feedbackHref: FEEDBACK_URL,
     kofiHref: KOFI_URL,
     qrSrc: QR_PH_SRC,
     payeeName: PAYEE_NAME && !/^\[.*\]$/.test(PAYEE_NAME) ? PAYEE_NAME : '',
@@ -413,6 +410,8 @@ document.addEventListener('alpine:init', () => {
     paintSvg(el, markup) { if (el._svg !== markup) { el.innerHTML = markup; el._svg = markup; } },
 
     // ---- Presentation helpers (no maths here) ----
+    // A mailto: draft with the subject and body filled in. Holds the page and browser name only, never anything typed into SCND.
+    get feedbackHref() { return feedbackMailto({ page: window.location.pathname, agent: window.navigator.userAgent }); },
     get step() {
       if (!this.ready) return 1;
       return this.bills.some((b) => this.result(b)?.pr != null) ? 3 : 2;

@@ -763,7 +763,7 @@
        fine print in two folds, then one short credit line and the sign-off. -->
   <footer class="foot">
     <p class="foot-links">
-      <a :href="feedbackHref" x-show="feedbackHref" target="_blank" rel="noopener noreferrer">Give feedback</a>
+      <a :href="feedbackHref">Give feedback</a>
       <!-- No Ko-fi link here (Fred, 3 Dec 2026): the tip ask shows only in the tip box, after the owner has their findings sheet. -->
       <!-- Shares the site address only (Web Share API, or the clipboard where that is missing). Nothing typed goes with it. -->
       <button type="button" class="link foot-share" @click="shareSite()">Share SCND</button>
@@ -773,7 +773,7 @@
          contact@alfredbalaga.com added by Fred, 14 Nov 2026 (ticket #47), for issues, feedback and security reports.
          One line under the links, so the bill-number warning is read before the form opens. Who runs SCND and the
          deletion route are in the Feedback bullet in "Privacy and limits". -->
-    <p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback.</p>
+    <p class="foot-note">Feedback opens an email to <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>. Please leave bill and account numbers out.</p>
     <nav class="foot-guides" aria-label="Guides">
       <b>Guides</b>
       <a href="/guide/read-your-bill" target="_blank" rel="noopener noreferrer">Read your bill<span class="sr-only"> (opens in a new tab)</span></a>
@@ -787,7 +787,7 @@
     <!-- Pre-launch audit H-5 (2 Oct 2026). Facts behind this copy: wrangler.jsonc (static assets only, no Worker script since
          14 Nov 2026, ticket #37, so no code of SCND's sees the IP), public/js/weather.js (the only outbound calls, location
          rounded to 0.1 degree), app.js theme (localStorage key scnd-theme) and the opt-in kept copy (key scnd-data, data.js,
-         ticket #43, 14 Nov 2026), FEEDBACK_URL (Google Form), Cloudflare Web
+         ticket #43, 14 Nov 2026), feedback.js (mailto draft, Fred 4 Dec 2026), Cloudflare Web
          Analytics beacon (dashboard setting, allowed in public/_headers; audit M-10). No claim here about regulation, rates or programs. -->
     <details class="fine" id="privacy">
       <summary>Privacy and limits</summary>
@@ -799,7 +799,7 @@
         <li>So SCND opens without a signal, your browser keeps a copy of this site's own files (pages, scripts, fonts, sun data). Your bills are never part of it.</li>
         <li>The site is served by Cloudflare, which sees your IP address to deliver the page, like any web host. SCND runs no server code of its own, so nothing of SCND's sees, logs or stores it.</li>
         <li>Cloudflare Web Analytics counts page views and basic technical details such as country, browser type and page load time. It uses no cookies and does not follow you across sites. SCND sends it nothing you type. Cloudflare's own privacy policy applies to those counts.</li>
-        <li>Feedback goes through a Google Form. Answers are stored in Google Forms and read only by Alfred Balaga, who runs SCND as a personal project. Name and email are optional. For a data question, or to have a feedback answer deleted, use "Give feedback" and include the name or email you gave, or email <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>. The same address takes security reports (<a href="/.well-known/security.txt">security.txt</a>).</li>
+        <li>Feedback is an email to <a href="mailto:contact@alfredbalaga.com">contact@alfredbalaga.com</a>, read only by Alfred Balaga, who runs SCND as a personal project. "Give feedback" opens a draft in your own mail app with the page you were on and your browser name filled in, so you can see and delete them before you send. Nothing is sent until you send it, and SCND adds none of your system details or bills. For a data question, or to have an email deleted, write to the same address. It also takes security reports (<a href="/.well-known/security.txt">security.txt</a>).</li>
         <li>The Ko-fi link and the tip QR are plain links and a picture from this site. Nothing is sent to Ko-fi unless you open its page, and then Ko-fi's own privacy policy applies.</li>
       </ul>
       <h2>Limits</h2>
