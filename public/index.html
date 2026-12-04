@@ -253,7 +253,7 @@
           <label style="margin-top:10px">kWh a year your installer promised (optional)<span class="hint">From the quote or the proposal. SCND shows the PR that promise needs on this roof.</span>
             <input type="number" min="0" inputmode="decimal" step="any" x-model.number="s.promisedKwhYear" placeholder="e.g. 7000"></label>
           <p class="help" x-show="quoteText" x-text="quoteText"></p>
-          <p class="help"><a href="/guide/solar-quote-check">How to check a solar quote</a></p>
+          <p class="help"><a href="/guide/solar-quote-check" target="_blank" rel="noopener noreferrer">How to check a solar quote<span class="sr-only"> (opens in a new tab)</span></a></p>
         </div>
       </details>
     </section>
@@ -296,7 +296,7 @@
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Reading dates</summary>
                   <p class="help">Your bill shows a "Previous reading date" and a "Present reading date". A billing period rarely matches a calendar month, so SCND uses these two dates.</p>
                   <!-- B1 (Fred, 3 Dec 2026): one generic line and a link to the matching section of the generic bill guide. No utility picker. -->
-                  <p class="help"><a href="/guide/read-your-bill#period">Where is this on my bill?</a> Look for the previous and present reading dates.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#period" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Look for the previous and present reading dates.</p></details></div>
                 <!-- Optional, so it stays folded and out of the path to the answer (dates, then solar kWh). Opens when it holds a value. -->
                 <div class="wide help-row"><details class="optional" x-init="openIfOutage($el, b)"><summary>Had brownouts? Add outage hours</summary>
                   <label style="margin-top:4px">Outage hours in this period (optional)
@@ -328,7 +328,7 @@
                 </template>
                 <div class="wide help-row"><details class="optional"><summary>? What is this? Solar from the app</summary>
                   <p class="help">In your inverter app, find total generation. Add up the daily totals from the bill's start reading date to its end reading date.</p>
-                  <p class="help"><a href="/guide/read-your-bill#period">Where do I find the dates?</a> Use the same reading dates as the bill.</p>
+                  <p class="help"><a href="/guide/read-your-bill#period" target="_blank" rel="noopener noreferrer">Where do I find the dates?<span class="sr-only"> (opens in a new tab)</span></a> Use the same reading dates as the bill.</p>
                   <p class="help" x-show="s.hybrid">In a hybrid inverter app, find "Battery charge" and "Battery discharge" for the same dates and add up the daily totals. "Home load" only appears if your inverter has a CT meter.</p></details></div>
               </div>
             </fieldset>
@@ -384,7 +384,7 @@
                 </section>
               </template>
               <!-- C4: any bill, not only the two that carry the card. -->
-              <p class="help" x-show="appGap(b)"><span x-text="appGap(b)"></span> <a href="/guide/app-vs-bill">Why the app and the bill differ</a></p>
+              <p class="help" x-show="appGap(b)"><span x-text="appGap(b)"></span> <a href="/guide/app-vs-bill" target="_blank" rel="noopener noreferrer">Why the app and the bill differ<span class="sr-only"> (opens in a new tab)</span></a></p>
 
               <!-- B2 (Fred, 3 Dec 2026): the bill numbers only matter once PR shows, so they sit under the answer, not above it. -->
               <details class="inputs" :open="b.openBill" @toggle="b.openBill = $event.target.open">
@@ -398,7 +398,7 @@
                   <p class="warn wide" role="status" x-show="warnText(b, 'sent')" x-text="warnText(b, 'sent')"></p>
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Bought and sent</summary>
                     <p class="help">A net metering bill has two lines: "Delivered" (kWh you bought from the grid) and "Received" (kWh you exported). If nothing was exported, enter 0.</p>
-                  <p class="help"><a href="/guide/read-your-bill#metering">Where is this on my bill?</a> Look for the metering information: the kWh between the previous and present readings, for import and for export.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#metering" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Look for the metering information: the kWh between the previous and present readings, for import and for export.</p></details></div>
 
                   <!-- Amounts or per kWh: some utilities print only the peso amount for each charge (owner feedback, 4 Oct 2026). -->
                   <div class="wide seg-row">
@@ -438,10 +438,10 @@
                   <div class="wide help-row"><details class="optional"><summary>? What is this? Rates and charges</summary>
                     <p class="help">Export credit is what the utility credits you for each kWh you send to the grid, at the export credit rate on your bill (usually the generation charge). Variable charges: every charge that rises with the kWh you use (generation, transmission, distribution, taxes). Leave out fixed charges such as metering and supply. If you are unsure, enter the subtotal before the export credit.</p>
                     <p class="help">Pick "₱ amount" if your bill shows only the peso amount of each line, and "₱ per kWh" if it shows the rate. SCND works out the other from the kWh you bought. If you typed the export credit from your bill, SCND uses that amount instead of kWh sent times the rate.</p>
-                  <p class="help"><a href="/guide/read-your-bill#variable">Where is this on my bill?</a> Add the lines that show a rate per kWh times your kWh (<a href="/guide/read-your-bill#variable">variable charges</a>). Leave out the <a href="/guide/read-your-bill#fixed">fixed charges</a>. The <a href="/guide/read-your-bill#export">net-metering lines</a> give the export credit rate, the export credit and the credit brought forward.</p></details></div>
+                  <p class="help"><a href="/guide/read-your-bill#variable" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a> Add the lines that show a rate per kWh times your kWh (<a href="/guide/read-your-bill#variable" target="_blank" rel="noopener noreferrer">variable charges<span class="sr-only"> (opens in a new tab)</span></a>). Leave out the <a href="/guide/read-your-bill#fixed" target="_blank" rel="noopener noreferrer">fixed charges<span class="sr-only"> (opens in a new tab)</span></a>. The <a href="/guide/read-your-bill#export" target="_blank" rel="noopener noreferrer">net-metering lines<span class="sr-only"> (opens in a new tab)</span></a> give the export credit rate, the export credit and the credit brought forward.</p></details></div>
 
                   <label class="wide">Total amount due (₱, optional)
-                  <span class="hint">The current charges for this period, not the total with unpaid earlier bills. <a href="/guide/read-your-bill#total">Where is this on my bill?</a></span>
+                  <span class="hint">The current charges for this period, not the total with unpaid earlier bills. <a href="/guide/read-your-bill#total" target="_blank" rel="noopener noreferrer">Where is this on my bill?<span class="sr-only"> (opens in a new tab)</span></a></span>
                   <input type="number" min="0" inputmode="decimal" step="0.01" x-model.number="b.total"></label>
                   <!-- A1 (Fred, 3 Dec 2026): optional, overrides the carry-in SCND works out from the earlier bills. -->
                   <label class="wide">Credit carried from last bill (₱, optional)
@@ -776,13 +776,13 @@
     <p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback.</p>
     <nav class="foot-guides" aria-label="Guides">
       <b>Guides</b>
-      <a href="/guide/read-your-bill">Read your bill</a>
-    <a href="/guide/net-metering-bill">Why your bill is not zero</a>
-      <a href="/guide/app-vs-bill">App vs bill</a>
-      <a href="/guide/performance-ratio">What PR means</a>
-      <a href="/guide/method">How SCND works</a>
-      <a href="/guide/solar-quote-check">Check a solar quote</a>
-      <a href="/guide/about">About SCND</a>
+      <a href="/guide/read-your-bill" target="_blank" rel="noopener noreferrer">Read your bill<span class="sr-only"> (opens in a new tab)</span></a>
+    <a href="/guide/net-metering-bill" target="_blank" rel="noopener noreferrer">Why your bill is not zero<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/app-vs-bill" target="_blank" rel="noopener noreferrer">App vs bill<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/performance-ratio" target="_blank" rel="noopener noreferrer">What PR means<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/method" target="_blank" rel="noopener noreferrer">How SCND works<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/solar-quote-check" target="_blank" rel="noopener noreferrer">Check a solar quote<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/guide/about" target="_blank" rel="noopener noreferrer">About SCND<span class="sr-only"> (opens in a new tab)</span></a>
     </nav>
     <!-- Pre-launch audit H-5 (2 Oct 2026). Facts behind this copy: wrangler.jsonc (static assets only, no Worker script since
          14 Nov 2026, ticket #37, so no code of SCND's sees the IP), public/js/weather.js (the only outbound calls, location
@@ -814,7 +814,7 @@
       <summary>Data sources and credits</summary>
       <p>The sun data was obtained from the National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project, funded through the NASA Earth Science Division.</p>
       <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, from the Himawari satellite.</p>
-      <p><a href="/guide/method">How SCND uses each source</a></p>
+      <p><a href="/guide/method" target="_blank" rel="noopener noreferrer">How SCND uses each source<span class="sr-only"> (opens in a new tab)</span></a></p>
     </details>
     <!-- Source link (Fred, 27 Nov 2026): the repo is public under AGPL-3.0 (LICENSE), whose section 13 asks a networked
          copy to offer its source to users. Kept in view, next to the data credits. -->

@@ -198,7 +198,8 @@ test('landing: one plain trust line sits right after "You need"', () => {
 test('about: the page exists in the guides set, is in every footer, the sitemap and the offline list, and names no employer or installer', () => {
   const about = readFileSync(new URL('about.html', guideDir), 'utf8');
   const footers = [html, ...guides.map((f) => readFileSync(new URL(f, guideDir), 'utf8'))];
-  for (const [i, page] of footers.entries()) assert.ok(page.includes('<a href="/guide/about">About SCND</a>'), `footer link on page ${i}`);
+  // The app page's guide links open in a new tab, so match the href and the text, not the whole tag.
+  for (const [i, page] of footers.entries()) assert.match(page, /<a href="\/guide\/about"[^>]*>About SCND/, `footer link on page ${i}`);
   assert.ok(readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8').includes('<loc>https://myscnd.app/guide/about</loc>'));
   assert.ok(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes('"/guide/about"'));
   const text = about.replace(/<[^>]+>/g, ' ');
@@ -250,4 +251,20 @@ test('T7d: the expectation card shows on the latest answered bill only, the weat
   assert.doesNotMatch(app, /Early: /);
   assert.match(html, /<p class="help" x-show="earlyTag" x-text="earlyWhy"><\/p>/);
   assert.match(html, /<p class="help" x-show="expectCard\(b, i\)\.early" x-text="expectCard\(b, i\)\.earlyWhy"><\/p>/);
+});
+
+// Feedback 4 Dec 2026: guide links from the app open in a new tab. A bill typed into the form lives in memory, so leaving the
+// page for a guide would lose it unless "keep my data on this device" is ticked. A side panel does not fit a 390 px phone.
+// The link says so for screen readers (WCAG technique G201) and carries a small icon for everyone else (app.css a[target="_blank"]).
+test('app page: every guide link opens in a new tab, hardened, and says so', () => {
+  const links = [...html.matchAll(/<a [^>]*href="\/guide\/[^"]*"[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 18, `found ${links.length}`);
+  for (const a of links) {
+    assert.match(a, /target="_blank"/, a);
+    assert.match(a, /rel="noopener noreferrer"/, a);
+    assert.match(a, /<span class="sr-only"> \(opens in a new tab\)<\/span><\/a>$/, a);
+  }
+});
+test('guide pages keep same-tab links to each other (reading flow)', () => {
+  for (const f of guides) assert.doesNotMatch(readFileSync(new URL(f, guideDir), 'utf8'), /href="\/guide\/[^"]*"[^>]*target="_blank"/, f);
 });
