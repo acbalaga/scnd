@@ -26,6 +26,7 @@ document.addEventListener('paste', (e) => {
   if (el instanceof HTMLInputElement && el.type === 'number' && !numberOk(el, (e.clipboardData?.getData('text') || '').trim())) e.preventDefault();
 });
 const round1 = (v) => Math.round(v * 10) / 10;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // Today on the owner's own clock, as YYYY-MM-DD. toISOString() is UTC, which is yesterday in PH before 8 am.
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -231,10 +232,17 @@ document.addEventListener('alpine:init', () => {
     get sunNote() {
       const r = this.sunRun;
       if (!r) return '';
-      const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const low = r.dir === 'low';
-      return `From ${M[r.from]} to ${M[r.to]} the sun data here reads about ${r.size}% ${low ? 'lower' : 'higher'} than Global Solar Atlas, a finer satellite source. `
+      return `From ${MONTHS_LONG[r.from]} to ${MONTHS_LONG[r.to]} the sun data here reads about ${r.size}% ${low ? 'lower' : 'higher'} than Global Solar Atlas, a finer satellite source. `
+        + 'The sun data comes in squares about 110 km wide, which blur the extra cloud over mountains and windward coasts, and the clearer skies on sheltered coasts, in the northeast monsoon. '
         + `In those months expected output may read ${low ? 'low and PR high, so a healthy system can look better than it is' : 'high and PR low, so a healthy system can look worse than it is'}. Treat them as a range.`;
+    },
+    // The same caution on the findings sheet, for the installer (same source as sunNote).
+    get sunSheetLine() {
+      const r = this.sunRun;
+      if (!r) return '';
+      const low = r.dir === 'low';
+      return `Location caution: from ${MONTHS_LONG[r.from]} to ${MONTHS_LONG[r.to]} NASA POWER reads about ${r.size}% ${low ? 'lower' : 'higher'} than Global Solar Atlas here (local cloud in the northeast monsoon that its 1° cells blur), and only the yearly total is corrected. PR for bills in those months can read ${low ? 'high' : 'low'} by about that much; treat it as a range.`;
     },
     openSetup() { this.setupOpen = true; this.$nextTick(() => this.$refs.fPlace?.focus()); },
 
@@ -367,6 +375,7 @@ document.addEventListener('alpine:init', () => {
       const sources = [
         `PR is the electricity produced divided by what the panels are rated to produce in the sun received. Within the usual range is ${calc.PR_BANDS.green} or more, with a lower limit of ${calc.PR_BANDS.amberWet} (June to October) or ${calc.PR_BANDS.amberDry} (November to May). Expected output assumes a PR of ${calc.PR_BANDS.green}.`,
         `Sun data: NASA POWER typical-year climatology (2001 to 2025, as NASA labels it)${this.climate && this.climate.gsa ? ', scaled to Global Solar Atlas yearly sun at this location' : ''}, transposed to the panel tilt and facing.${weatherUsed ? ' Weather index compares each period with a 2020 to 2025 baseline from satellite data (Himawari, through Open-Meteo) and NASA POWER, where 1.00 is a typical year.' : ''}`,
+        ...(this.sunRun ? [this.sunSheetLine] : []),
         ...(adjusted ? ['Where the weather check gave a result and its sources agreed within 5 points, PR and expected output are adjusted for that period\'s weather. Otherwise they are against a typical year (marked "not used" in the weather column).'] : []),
       ];
       return {
