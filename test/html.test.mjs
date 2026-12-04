@@ -25,7 +25,7 @@ test('html: tip and feedback links are plain, hardened, and driven by constants'
   assert.match(app, /const PAYEE_NAME = '/);
   assert.match(app, /const FEEDBACK_URL = '/);
   const anchors = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
-  assert.ok(anchors.length >= 2, 'feedback and the tip-box Ko-fi link');
+  assert.ok(anchors.length >= 2, 'the tip-box Ko-fi link and the source code link');
   for (const a of anchors) assert.match(a, /rel="noopener noreferrer"/);
   for (const a of anchors.filter((x) => /kofiHref|feedbackHref/.test(x))) assert.match(a, /x-show="(kofiHref|feedbackHref)( && [^"]+)?"/);
   assert.doesNotMatch(html, /ko-fi\.com\/widget|storage\.ko-fi|<iframe/i);
@@ -64,7 +64,10 @@ test('html: there is a 404 page with a way home, and wrangler serves it', () => 
 test('html: the footer says who runs SCND and where a data question goes', () => {
   const foot = html.slice(html.indexOf('<footer class="foot">'));
   assert.match(foot, /Alfred Balaga, who runs SCND as a personal project/);
-  assert.match(foot, /to have a feedback answer deleted, use "Give feedback"/);
+  assert.match(foot, /to have a message deleted, email the same address/);
+  // Feedback is a mailto link (Fred, 4 Dec 2026): it opens the email app, so no new tab.
+  assert.match(app, /const FEEDBACK_URL = 'mailto:contact@alfredbalaga\.com\?subject=SCND%20feedback';/);
+  assert.match(foot, /<a :href="feedbackHref" x-show="feedbackHref">Give feedback<\/a>/);
   assert.match(foot, /<p class="foot-note" x-show="feedbackHref">Please leave bill and account numbers out of feedback\.<\/p>/);
 });
 

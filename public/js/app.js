@@ -71,10 +71,10 @@ const HYBRID_FLAG_TEXT = {
   grid_charging: 'The battery took in more energy than the solar left over after export, so some of it came from the grid. That can be a charge schedule or backup mode setting. Worth checking it is what you intended.',
 };
 
-// Feedback: a link to Fred's Google Form (SCND Beta Feedback, set 30 Sep 2026). The footer link only shows when this is set.
-// It is a plain link the user chooses to click (no request from this page). The form is Google's, so the footer
-// asks people not to type bill or account numbers into it. Name and email in the form are optional.
-const FEEDBACK_URL = 'https://forms.gle/uaUyhAR2PLqakpME8';
+// Feedback: an email to contact@alfredbalaga.com (Fred, 4 Dec 2026; replaces the Google Form set 30 Sep 2026).
+// The footer link only shows when this is set. It opens the owner's own email app; this page sends nothing.
+// The footer asks people not to put bill or account numbers in the message.
+const FEEDBACK_URL = 'mailto:contact@alfredbalaga.com?subject=SCND%20feedback';
 
 // Tip links (2 Oct 2026). Plain links the owner chooses to open: no Ko-fi widget, no script, no request from this page.
 // The QR is a picture served from this site (public/assets/qr-ph.png, added by hand); it is probed once when the findings

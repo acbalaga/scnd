@@ -1,5 +1,7 @@
 # Feedback form
 
+**Retired 4 Dec 2026 (Fred).** "Give feedback" now opens an email to contact@alfredbalaga.com (`FEEDBACK_URL` in `public/js/app.js`). The form below is kept as a record, and its questions still work as prompts if the form comes back.
+
 The app shows a "Give feedback" link in the footer when `FEEDBACK_URL` in `public/js/app.js` is set to your Google Form's public link. Until it is set the link is hidden.
 
 ## Set it up
