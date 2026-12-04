@@ -1,8 +1,8 @@
 // SCND app: Alpine component. All maths is in calc.js; this file only wires inputs to it.
-// Nothing is sent anywhere. Sun data comes from public/data/ph-grid.json (static file).
+// Nothing is sent anywhere. Sun data comes from public/data/ph-grid.json and public/data/gsa-fix.json (static files).
 import * as calc from './calc.js';
 import * as engine from './engine.js';
-import { loadGrid, lookup, isLowDiffuse, isNearCellEdge } from './grid.js';
+import { loadGrid, loadFix, lookup, applyGsa, isLowDiffuse, sunCaution } from './grid.js';
 import { fetchSatellite, fetchNasa, SOURCE_LABELS } from './weather.js';
 import { serialize, parse, keptText, restoreKept, STORAGE_KEY, MAX_BYTES } from './data.js';
 import { EXAMPLES, exampleBills } from './examples.js';
@@ -113,7 +113,7 @@ document.addEventListener('alpine:init', () => {
     setupError: '',
     climate: null,
     lowDiffuse: false,
-    edgeCaution: false,
+    sunRun: null,
     bills: [newBill()],
     // Actual-month weather, fetched only when the user clicks. status: idle | loading | done | failed (no source usable).
     fileMessage: '',
@@ -204,7 +204,12 @@ document.addEventListener('alpine:init', () => {
       // Weather fetched for another point would be applied to this one, so drop it when the location changes.
       if (this.weatherAt && (this.weatherAt.lat !== s.lat || this.weatherAt.lon !== s.lon)) this.resetWeather();
       try {
-        this.climate = lookup(await loadGrid(), s.lat, s.lon);
+        const grid = await loadGrid();
+        // GSA fix (task 24 T3, Fred, 4 Dec 2026): typical-year sun scaled to Global Solar Atlas at this 0.1 degree point.
+        // If the fix file cannot load, NASA alone still gives a result, so it does not block setup.
+        const fix = await loadFix().catch(() => null);
+        this.climate = applyGsa(lookup(grid, s.lat, s.lon), fix, s.lat, s.lon);
+        this.sunRun = sunCaution(fix, s.lat, s.lon);
       } catch (e) {
         this.setupError = 'Could not load the sun data file. Check your connection and reload.';
         return;
@@ -212,8 +217,6 @@ document.addEventListener('alpine:init', () => {
       if (!this.climate) { this.setupError = 'That point is outside our Philippines sun data. Check the latitude and longitude.'; return; }
       // Sun data reads low in very clear dry months (README "Spike 2 result", 29 Sep 2026): show a caveat.
       this.lowDiffuse = isLowDiffuse(this.climate);
-      // Near a 1 degree edge of NASA's sun cells (grid.js isNearCellEdge, task 24 T3, Fred 3 Dec 2026): same caution style.
-      this.edgeCaution = isNearCellEdge(s.lat, s.lon);
       this.setupError = '';
       // A hybrid needs battery numbers on every bill: open the bills that lack them so the owner sees the fields.
       if (s.hybrid) this.bills.forEach((b) => { if (!Number.isFinite(num(b.chargeKwh)) || !Number.isFinite(num(b.dischargeKwh))) b.open = true; });
@@ -221,6 +224,17 @@ document.addEventListener('alpine:init', () => {
       this.setupOpen = false;
       // The button that was pressed has just been hidden: put focus where the owner goes next, not on the page.
       if (fromButton) this.$nextTick(() => (wasReady ? document.getElementById('setupEdit')?.focus() : this.focusBill(0, '.bill-title h3')));
+    },
+    // Sun-data caution (task 24 T3, Fred, 4 Dec 2026; replaces the 3 Dec cell-edge note). Months and size come from
+    // public/data/gsa-fix.json (grid.js sunCaution): a run of 3 or more months where NASA's monthly shape differs from
+    // Global Solar Atlas by over 5% after the yearly total is matched. Evidence: docs/gsa-check-2026-12-04.md.
+    get sunNote() {
+      const r = this.sunRun;
+      if (!r) return '';
+      const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const low = r.dir === 'low';
+      return `From ${M[r.from]} to ${M[r.to]} the sun data here reads about ${r.size}% ${low ? 'lower' : 'higher'} than Global Solar Atlas, a finer satellite source. `
+        + `In those months expected output may read ${low ? 'low and PR high, so a healthy system can look better than it is' : 'high and PR low, so a healthy system can look worse than it is'}. Treat them as a range.`;
     },
     openSetup() { this.setupOpen = true; this.$nextTick(() => this.$refs.fPlace?.focus()); },
 
@@ -352,7 +366,7 @@ document.addEventListener('alpine:init', () => {
       const adjusted = rows.some((x) => x.r.basis === 'weather');
       const sources = [
         `PR is the electricity produced divided by what the panels are rated to produce in the sun received. Within the usual range is ${calc.PR_BANDS.green} or more, with a lower limit of ${calc.PR_BANDS.amberWet} (June to October) or ${calc.PR_BANDS.amberDry} (November to May). Expected output assumes a PR of ${calc.PR_BANDS.green}.`,
-        `Sun data: NASA POWER typical-year climatology (2001 to 2025, as NASA labels it), transposed to the panel tilt and facing.${weatherUsed ? ' Weather index compares each period with a 2020 to 2025 baseline from satellite data (Himawari, through Open-Meteo) and NASA POWER, where 1.00 is a typical year.' : ''}`,
+        `Sun data: NASA POWER typical-year climatology (2001 to 2025, as NASA labels it)${this.climate && this.climate.gsa ? ', scaled to Global Solar Atlas yearly sun at this location' : ''}, transposed to the panel tilt and facing.${weatherUsed ? ' Weather index compares each period with a 2020 to 2025 baseline from satellite data (Himawari, through Open-Meteo) and NASA POWER, where 1.00 is a typical year.' : ''}`,
         ...(adjusted ? ['Where the weather check gave a result and its sources agreed within 5 points, PR and expected output are adjusted for that period\'s weather. Otherwise they are against a typical year (marked "not used" in the weather column).'] : []),
       ];
       return {
@@ -382,7 +396,7 @@ document.addEventListener('alpine:init', () => {
           ...rows.filter((x) => x.r.band === 'check' && !x.r.checkLow).map(({ b, r }) => `PR for ${this.fmtRange(b.start, b.end)} works out at ${this.fmt(r.pr, 2)}, above the ${calc.PR_PLAUSIBLE_MAX.toFixed(2)} panels reach in practice, so a figure is likely wrong (reading dates, solar kWh or panel size). Check it before relying on this sheet.`),
           // Data credits (Fred, 14 Nov 2026). NASA wording from power.larc.nasa.gov/docs/referencing (read 14 Nov 2026), which asks
           // publications to credit POWER; Open-Meteo credit and CC BY 4.0 from memory, to check against open-meteo.com/en/licence.
-          `Data credits: the sun data was obtained from National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth Science Division.${weatherUsed ? ' Weather data by Open-Meteo.com (CC BY 4.0), from the Himawari satellite.' : ''}`,
+          `Data credits: the sun data was obtained from National Aeronautics and Space Administration (NASA) Langley Research Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth Science Division.${this.climate && this.climate.gsa ? ' Typical-year sun is scaled to data obtained from the Global Solar Atlas 2.0, a free, web-based application developed and operated by the company Solargis s.r.o. on behalf of the World Bank Group, utilizing Solargis data, with funding provided by the Energy Sector Management Assistance Program (ESMAP), licensed CC BY 4.0.' : ''}${weatherUsed ? ' Weather data by Open-Meteo.com (CC BY 4.0), from the Himawari satellite.' : ''}`,
           ...(this.gaps.length ? [`Bills are missing for ${this.gaps.map((g) => this.fmtRange(g.from, g.to)).join(', ')}. Two low months either side of a gap are not counted as in a row, and savings to date leave out the missing ${this.gaps.length === 1 ? 'period' : 'periods'}, so the payback pace reads low.`] : [])],
       };
     },
@@ -581,7 +595,7 @@ document.addEventListener('alpine:init', () => {
       this.example = false; this.ready = false; this.setupOpen = true; this.started = true; this.place = '';
       setTimeout(() => { this.scrollTo('setup'); document.querySelector('[x-ref=fPlace]')?.focus({ preventScroll: true }); }, 50);
       this.s = { lat: '', lon: '', kWp: '', acKw: '', tilt: 10, azimuth: 0, commissioned: '', hybrid: false, netMetering: false, cost: '', promisedYears: '', warrantyPct: '', batteryCost: '', promisedKwhYear: '' };
-      this.bills = [newBill()]; this.climate = null; this.lowDiffuse = false; this.edgeCaution = false;
+      this.bills = [newBill()]; this.climate = null; this.lowDiffuse = false; this.sunRun = null;
       this.resetWeather();
       this.savedSnap = this.snap();   // a fresh start has nothing to lose
     },

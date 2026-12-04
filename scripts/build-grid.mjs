@@ -1,5 +1,5 @@
 // Build public/data/ph-grid.json from NASA POWER climatology (community RE).
-// Usage: node scripts/build-grid.mjs
+// Usage: node scripts/build-grid.mjs, then node scripts/apply-gsa.mjs (the GSA fix is computed against this grid).
 // Behind an HTTP proxy, run with NODE_USE_ENV_PROXY=1 so fetch honours HTTPS_PROXY.
 // Node 18+, no dependencies. Raw responses are cached in scripts/.cache/ (gitignored).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

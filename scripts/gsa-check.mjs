@@ -1,5 +1,5 @@
-// Compares the typical-year sun grid (public/data/ph-grid.json, NASA POWER) with Global Solar Atlas at the 17 city
-// points. Task 24 T3 (Fred, 4 Dec 2026). Reads scripts/data/gsa-points.json (made by scripts/gsa-points.py from
+// Compares the uncorrected typical-year sun grid (public/data/ph-grid.json, NASA POWER, before the GSA fix the app applies)
+// with Global Solar Atlas at the 17 city points: the before picture in docs/gsa-check-2026-12-04.md. Task 24 T3 (Fred, 4 Dec 2026). Reads scripts/data/gsa-points.json (made by scripts/gsa-points.py from
 // Fred's manual GSA download). No network. Run: node scripts/gsa-check.mjs
 //
 // GSA's country download has annual GHI but monthly PV output (PVOUT) only, so:
