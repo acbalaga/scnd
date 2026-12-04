@@ -207,3 +207,40 @@ test('earlyNote: says why the pace will move, in a sentence, for each season', (
   assert.equal(e.earlyNote('other'), '');
   for (const k of ['wet', 'dry', 'mixed']) assert.ok(!e.earlyNote(k).includes('—') && e.earlyNote(k).endsWith('.'));
 });
+
+// Fred, 4 Dec 2026: the hybrid example's live check left out both same-month pairs and the card never showed. The two causes,
+// rebuilt with synthetic weather: October 2026's sources 12 points apart (uncertain), and satellite data ending on 19 Nov
+// (the archive lags about 2 weeks), so November 2026 is NASA POWER alone and cannot pair with a cross-checked November 2025.
+test('engine golden: year over year says why each same-month pair was left out, then pairs once the satellite catches up', () => {
+  const days = (to) => { const o = []; for (let t = Date.parse('2020-01-01'); t < Date.parse(to); t += 86400000) o.push(new Date(t).toISOString().slice(0, 10)); return o; };
+  const make = (f, satEnd) => Object.fromEntries(days('2026-12-01').map((d) => [d, satEnd && d >= satEnd ? null : 5 * f(d)]));
+  const sat = (satEnd) => make(() => 1, satEnd), nasa = make((d) => (d.startsWith('2026-10') ? 0.88 : 1));
+  const wx = (s) => ({ status: 'done', sat: s, nasa, satBase: calc.weatherBaseline(s), nasaBase: calc.weatherBaseline(nasa) });
+  const iso = (k) => new Date(Date.UTC(2025, 9 + k, 1)).toISOString().slice(0, 10);
+  const bills = Array.from({ length: 14 }, (_, k) => bill(iso(k), iso(k + 1), 0.78));
+  const early = run(bills, setup, wx(sat('2026-11-20'))), resultOf = (b) => early.results.get(b.id);
+  assert.equal(resultOf(bills[13]).weather.source, 'nasa'); assert.equal(resultOf(bills[12]).weather.uncertain, true);
+  assert.equal(e.degradationFor({ setup, bills, resultOf }), null);
+  assert.deepEqual(e.degradationGaps({ bills, resultOf }), [
+    'November 2025 and November 2026: the two months were checked against different weather sources, so they are not compared. Satellite data arrives about 2 weeks late, so a recent month may have one source only. Check the weather again later.',
+    'October 2025 and October 2026: October 2026 has weather figures from the two sources more than 5 points apart, so it is uncertain.',
+  ]);
+  const later = run(bills, setup, wx(sat(null))), resultLater = (b) => later.results.get(b.id);
+  const d = e.degradationFor({ setup: { warrantyPct: 0.55 }, bills, resultOf: resultLater });
+  assert.equal(d.pairs, 1); near(d.annualLossPct, 0, 1e-9); assert.equal(d.exceedsWarranty, false);
+  assert.deepEqual(e.degradationGaps({ bills, resultOf: resultLater }), []);
+});
+
+test('engine edge: year-over-year gaps stay empty with no weather check or under 13 months, and name missing or implausible data', () => {
+  const rec = (year, month, weather) => ({ midYear: year, midMonth: month, weather });
+  const ok = { prAdjusted: 0.8, uncertain: false, source: 'both', days: 30 };
+  const gaps = (rows) => e.degradationGaps({ bills: rows.map((_, k) => ({ id: k })), resultOf: (b) => rows[b.id] });
+  assert.deepEqual(gaps([rec(2025, 3, null), rec(2026, 3, null)]), []);
+  assert.deepEqual(gaps([rec(2025, 3, ok), rec(2026, 2, ok)]), []);
+  assert.deepEqual(gaps([rec(2025, 3, ok), rec(2026, 3, { missing: true })]), ['March 2025 and March 2026: March 2026 has no weather data from either source.']);
+  assert.deepEqual(gaps([rec(2025, 3, { ...ok, prAdjusted: 0.95 }), rec(2026, 3, ok)]),
+    ['March 2025 and March 2026: March 2025 gives a weather-adjusted PR outside what panels can make, so its weather data looks off.']);
+  // Two bills in one month: one usable bill is enough, as calc.degradation averages them.
+  assert.deepEqual(gaps([rec(2025, 3, ok), rec(2026, 3, ok), rec(2026, 3, { ...ok, uncertain: true })]), []);
+  for (const line of gaps([rec(2025, 3, ok), rec(2026, 3, { ...ok, source: 'nasa' })])) assert.ok(!line.includes('—'));
+});

@@ -209,20 +209,63 @@ export function earlyNote(season) {
     mixed: 'You have under a year of bills, so this pace will settle as more come in.' }[season] ?? '';
 }
 
+// Why a bill's month cannot go into the year-over-year pairs, or null if it can. A rejected weather index or an implausible
+// PR would put a wrong figure into the pairs. Months where the two sources disagreed by more than 5 points are left out
+// too, as the PR verdict leaves them out (ticket #45).
+function yoyReason(r) {
+  const w = r?.weather, pr = w?.prAdjusted;
+  if (!r || !w || w.missing) return 'no_weather';
+  if (w.uncertain) return 'uncertain';
+  if (!Number.isFinite(pr) || pr <= 0 || r.weatherRejected || calc.prTooHigh(pr) || calc.prTooLow(pr)) return 'implausible';
+  return null;
+}
+
 // F8: same-month weather-adjusted PR, one year apart, paired by the month and year of each bill's midpoint.
 // null until the bills span 13 months and have a weather check. Adds warrantyPct to calc.degradation's result.
 export function degradationFor({ setup, bills, resultOf }) {
   const records = [];
   for (const b of bills) {
-    const r = resultOf(b), w = r?.weather, pr = w?.prAdjusted;
-    // A rejected weather index or an implausible PR would put a wrong figure into the year-over-year pairs. Months where
-    // the two sources disagreed by more than 5 points are left out too, as the PR verdict leaves them out (ticket #45).
-    if (r && Number.isFinite(pr) && pr > 0 && !w.uncertain && !r.weatherRejected && !calc.prTooHigh(pr) && !calc.prTooLow(pr)) {
-      records.push({ year: r.midYear, month: r.midMonth, pr, days: w.days, source: w.source });
-    }
+    const r = resultOf(b);
+    if (yoyReason(r) === null) records.push({ year: r.midYear, month: r.midMonth, pr: r.weather.prAdjusted, days: r.weather.days, source: r.weather.source });
   }
   const warrantyPct = num(setup.warrantyPct), d = calc.degradation(records, warrantyPct);
   return d && !calc.isError(d) ? { ...d, warrantyPct } : null;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// F8 with nothing to show (Fred, 4 Dec 2026): the weather has been checked and the bills hold the same month a year apart,
+// but every pair was left out. Returns one plain sentence per pair, newest first, saying why; [] when there is nothing to
+// explain (no weather check yet, under 13 months, or a pair survives, so degradationFor has a result).
+// Same rules as degradationFor and calc.degradation: a month needs a trusted weather index, and both months of a pair need
+// the same source. Several bills in one month: the month is usable if any of them is.
+export function degradationGaps({ bills, resultOf }) {
+  const months = new Map();
+  for (const b of bills) {
+    const r = resultOf(b);
+    if (!r?.weather || !Number.isInteger(r.midYear) || !Number.isInteger(r.midMonth)) continue;
+    const k = r.midYear * 12 + r.midMonth - 1, why = yoyReason(r), m = months.get(k) ?? { reasons: [], sources: new Set() };
+    if (why === null) m.sources.add(r.weather.source); else m.reasons.push(why);
+    months.set(k, m);
+  }
+  const name = (k) => `${MONTH_NAMES[k % 12]} ${Math.floor(k / 12)}`;
+  const say = { no_weather: 'has no weather data from either source',
+    uncertain: 'has weather figures from the two sources more than 5 points apart, so it is uncertain',
+    implausible: 'gives a weather-adjusted PR outside what panels can make, so its weather data looks off' };
+  const lines = [];
+  for (const k of [...months.keys()].sort((a, b) => b - a)) {
+    const now = months.get(k), then = months.get(k - 12);
+    if (!then) continue;
+    const pair = `${name(k - 12)} and ${name(k)}`;
+    const side = !now.sources.size ? [k, now] : !then.sources.size ? [k - 12, then] : null;
+    if (side) { lines.push(`${pair}: ${name(side[0])} ${say[side[1].reasons[0]]}.`); continue; }
+    const one = [...now.sources, ...then.sources];
+    if (now.sources.size === 1 && then.sources.size === 1 && one[0] === one[1]) return [];   // a pair survives
+    // Satellite data reaches the archive about 2 weeks late (4 Dec 2026: Cebu ended on 19 Nov), so the newest month is
+    // often NASA POWER alone and cannot be compared with a month checked against both.
+    lines.push(`${pair}: the two months were checked against different weather sources, so they are not compared. Satellite data arrives about 2 weeks late, so a recent month may have one source only. Check the weather again later.`);
+  }
+  return lines;
 }
 
 // F9: sustained drop in round-trip efficiency against the owner's first bills. null until 5 bills have one.

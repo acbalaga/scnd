@@ -583,7 +583,7 @@ document.addEventListener('alpine:init', () => {
 
     // ---- Example: a made-up system with two bills, so an owner sees a full result in one tap ----
     // Example numbers only. 9.70 PHP/kWh is Meralco's September 2026 generation charge (docs/SPEC.md); the rest is made up.
-    // Made-up systems from examples.js: 'ongrid' (two bills, quick look) or 'hybrid' (14 months, battery, payback).
+    // Made-up systems from examples.js: 'ongrid' (two bills, quick look) or 'hybrid' (26 months, battery, payback).
     async loadExample(kind = 'ongrid') {
       const ex = EXAMPLES[kind];
       // Flag the example before its setup lands, so the kept copy (ticket #43) is never written with example data.
@@ -705,6 +705,10 @@ document.addEventListener('alpine:init', () => {
     // Hidden (null) until the bills span 13 months and have a weather check.
     get degradationResult() { return this.memo('degradationResult', () => this.computeDegradationResult()); },
     computeDegradationResult() { return this.ready ? engine.degradationFor({ setup: this.s, bills: this.bills, resultOf: (b) => this.result(b) }) : null; },
+
+    // F8 with no pair left (Fred, 4 Dec 2026): why each same-month pair was left out. [] when there is a result or nothing to pair.
+    get degradationGaps() { return this.memo('degradationGaps', () => this.computeDegradationGaps()); },
+    computeDegradationGaps() { return this.ready && !this.degradationResult ? engine.degradationGaps({ bills: this.bills, resultOf: (b) => this.result(b) }) : []; },
 
     // Spread of the year-over-year pairs, as change in PR (ticket #45). Empty with one pair.
     get degradationSpread() {
