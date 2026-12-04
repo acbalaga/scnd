@@ -252,6 +252,58 @@ export const BASELINE_TO = '2025-12-31';
 const MIN_BASELINE_DAYS = 100;   // valid days needed in a calendar month over the six years
 const MIN_COVERAGE = 0.8;        // share of a bill period that needs valid daily data
 
+// T2 (Fred, 4 Dec 2026): Himawari day totals from hourly data. Since 1 Jan 2026 the satellite's hourly series has null hours
+// near sunrise and sunset at some points (Manila worst), and the API's own daily sum is null for the whole day if any hour is,
+// so Manila had no satellite month in 2026. Summing the hours here and scaling a day with a few null hours by the typical
+// share of daily sun those hours carry gave 10 of 10 months at six cities with no bias on a masked 2020 to 2025 test; linear
+// interpolation read about 6% high and is not used (docs/satellite-gap-spike-2026-12-03.md).
+//   maxDaylightNulls: a day with more null hours than this between dayFrom and dayTo (local) gets no total.
+//   minValidShare: the hours that do have data must carry at least this share of a typical day.
+export const HOURLY_FILL = { maxDaylightNulls: 4, minValidShare: 0.7, dayFrom: 6, dayTo: 18 };
+
+// hourly: { 'YYYY-MM-DDTHH:00' (local time): W/m2 hourly mean or null }. Groups into days of 24 values; a missing hour is null.
+function hoursByDay(hourly) {
+  const days = {};
+  for (const [t, v] of Object.entries(hourly)) {
+    const h = Number(t.slice(11, 13));
+    if (!(h >= 0 && h <= 23)) continue;
+    (days[t.slice(0, 10)] ??= Array(24).fill(null))[h] = Number.isFinite(v) ? v : null;
+  }
+  return days;
+}
+
+// Typical share of a day's sun in each hour, for each calendar month: 12 arrays of 24 shares summing to 1, from complete days
+// (all 24 hours present) in the 2020 to 2025 baseline. null for a month with no complete day.
+export function hourProfile(hourly) {
+  const acc = Array.from({ length: 12 }, () => ({ n: 0, h: Array(24).fill(0) }));
+  for (const [date, h] of Object.entries(hoursByDay(hourly ?? {}))) {
+    if (date < BASELINE_FROM || date > BASELINE_TO || h.some((v) => v === null)) continue;
+    const total = h.reduce((a, v) => a + v, 0);
+    if (!(total > 0)) continue;
+    const a = acc[Number(date.slice(5, 7)) - 1];
+    a.n += 1; h.forEach((v, i) => { a.h[i] += v / total; });
+  }
+  return acc.map((a) => (a.n ? a.h.map((v) => v / a.n) : null));
+}
+
+// Day totals in kWh/m2 from hourly W/m2 means: { 'YYYY-MM-DD': kWh/m2 or null }. profile: hourProfile() of the same series.
+export function dailyFromHourly(hourly, profile) {
+  if (!hourly || typeof hourly !== 'object') return err('bad_input', 'Need hourly irradiance.');
+  if (!Array.isArray(profile) || profile.length !== 12) return err('bad_input', 'Need a 12-month hour profile.');
+  const { maxDaylightNulls, minValidShare, dayFrom, dayTo } = HOURLY_FILL;
+  const out = {};
+  for (const [date, h] of Object.entries(hoursByDay(hourly))) {
+    const sum = h.reduce((a, v) => a + (v ?? 0), 0) / 1000;   // W/m2 hourly means summed = Wh/m2, then kWh/m2
+    const nulls = h.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
+    if (!nulls.length) { out[date] = sum; continue; }
+    const p = profile[Number(date.slice(5, 7)) - 1];
+    const daylight = nulls.filter((i) => i >= dayFrom && i <= dayTo).length;
+    const valid = p ? 1 - nulls.reduce((a, i) => a + p[i], 0) : 0;
+    out[date] = p && daylight <= maxDaylightNulls && valid >= minValidShare ? sum / valid : null;
+  }
+  return out;
+}
+
 // daily: { 'YYYY-MM-DD': kWh/m2/day or null }. Returns 12 monthly mean GHI values over the baseline window,
 // or an error object if any month has too few valid days.
 export function weatherBaseline(daily) {

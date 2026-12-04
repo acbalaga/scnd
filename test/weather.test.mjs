@@ -12,11 +12,31 @@ const hang = async (_url, { signal }) => new Promise((_, reject) => {
 });
 const kindOf = async (p) => { try { await p; return 'ok'; } catch (e) { assert.ok(e instanceof WeatherError, e); return e.kind; } };
 
-const SAT = { daily: { time: ['2026-01-01', '2026-01-02', '2026-01-03'], shortwave_radiation_sum: [18, null, 3.6] } };
+// Hourly answer (T2, 4 Dec 2026): 2025-01-01 complete (sets the January profile), 2026-01-01 complete, 2026-01-02 all null.
+// Each complete day has 1000 W/m2 from 07:00 to 11:00, so 5 kWh/m2.
+const hours = (date, fn) => Array.from({ length: 24 }, (_, h) => [`${date}T${String(h).padStart(2, '0')}:00`, fn(h)]);
+const sunny = (h) => (h >= 7 && h <= 11 ? 1000 : 0);
+const SAT_ROWS = [...hours('2025-01-01', sunny), ...hours('2026-01-01', sunny), ...hours('2026-01-02', () => null)];
+const SAT = { hourly: { time: SAT_ROWS.map(([t]) => t), shortwave_radiation: SAT_ROWS.map(([, v]) => v) } };
 const NASA = { properties: { parameter: { ALLSKY_SFC_SW_DWN: { 20260101: 5.2, 20260102: -999, 20260103: 0 } } } };
 
-test('weather golden: satellite MJ/m2 becomes kWh/m2, nulls stay null', () => {
-  assert.deepEqual(parseSatellite(SAT), { '2026-01-01': 5, '2026-01-02': null, '2026-01-03': 1 });
+test('weather golden: satellite hourly W/m2 becomes daily kWh/m2, an empty day stays null', () => {
+  assert.deepEqual(parseSatellite(SAT), { '2025-01-01': 5, '2026-01-01': 5, '2026-01-02': null });
+});
+test('weather golden: a day with null sunrise and sunset hours still gets a total (T2)', () => {
+  const rows = [...hours('2025-01-01', sunny), ...hours('2026-01-03', (h) => (h === 7 ? null : sunny(h)))];
+  const d = parseSatellite({ hourly: { time: rows.map(([t]) => t), shortwave_radiation: rows.map(([, v]) => v) } });
+  assert.equal(d['2026-01-03'], 5);   // hour 7 carries a fifth of a typical January day here, so 4 / 0.8
+});
+test('weather: the satellite request asks for hourly data with the same model and time zone', async () => {
+  let url;
+  await fetchSatellite(14.6, 121, { fetchFn: async (u, o) => { url = u; return json(SAT)(u, o); } });
+  const q = new URL(url).searchParams;
+  assert.equal(q.get('hourly'), 'shortwave_radiation');
+  assert.equal(q.get('daily'), null);
+  assert.equal(q.get('models'), 'satellite_radiation_seamless');
+  assert.equal(q.get('timezone'), 'Asia/Manila');
+  assert.equal(q.get('start_date'), '2020-01-01');
 });
 
 test('weather golden: NASA POWER keys become ISO dates and -999 becomes null', () => {
@@ -47,7 +67,7 @@ test('weather edge: no connection, HTTP error and unreadable data are told apart
   assert.equal(await kindOf(fetchNasa(14.6, 121, { fetchFn: offline })), 'unreachable');
   assert.equal(await kindOf(fetchNasa(14.6, 121, { fetchFn: json({}, 500) })), 'http');
   assert.equal(await kindOf(fetchNasa(14.6, 121, { fetchFn: json({ properties: {} }) })), 'shape');
-  assert.equal(await kindOf(fetchSatellite(14.6, 121, { fetchFn: json({ daily: { time: ['2026-01-01'], shortwave_radiation_sum: [] } }) })), 'shape');
+  assert.equal(await kindOf(fetchSatellite(14.6, 121, { fetchFn: json({ hourly: { time: ['2026-01-01T00:00'], shortwave_radiation: [] } }) })), 'shape');
   const notJson = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } });
   assert.equal(await kindOf(fetchSatellite(14.6, 121, { fetchFn: notJson })), 'shape');
 });
