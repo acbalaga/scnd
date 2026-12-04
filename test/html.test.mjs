@@ -88,7 +88,8 @@ test('guides: each page has a title, description, matching canonical and only th
     assert.match(g, /<title>[^<]+ \| SCND<\/title>/, f);
     assert.match(g, /<meta name="description" content="[^"]{60,}">/, f);
     assert.ok(g.includes(`<link rel="canonical" href="https://myscnd.app/guide/${slug}">`), f);
-    const scripts = g.match(/<script[\s\S]*?<\/script>/g) ?? [];
+    // A JSON-LD block is data, not script (T4, task 24): the browser never runs it, so the CSP needs no hash for it.
+    const scripts = (g.match(/<script[\s\S]*?<\/script>/g) ?? []).filter((x) => !x.startsWith('<script type="application/ld+json">'));
     assert.deepEqual(scripts, [themeLine], f);
     assert.ok(!g.includes('—'), `${f} has an em dash`);
     assert.equal((g.match(/<h1>/g) ?? []).length, 1, f);
@@ -144,7 +145,7 @@ test('html (B2): the bill numbers sit under the answer, inside the block that on
   assert.equal((html.match(/<legend>From your bill<\/legend>/g) ?? []).length, 0);
 });
 test('html (B3): each soft entry line sits under its field and never blocks', () => {
-  for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" x-show="warnText\\(b, '${g}'\\)"`));
+  for (const g of ['solar', 'sent', 'rate', 'var']) assert.match(html, new RegExp(`class="warn wide" role="status" x-show="warnText\\(b, '${g}'\\)"`));
   assert.match(html, /@input="b\.chk = false" @change="b\.chk = true"/);   // shows on leaving a field, clears on the next edit
 });
 
@@ -154,4 +155,99 @@ test('html (C): the expectation card is under the dial and the app-vs-bill link 
   assert.ok(dial > 0 && dial < card && card < nums);
   assert.match(html, /x-show="appGap\(b\)"[^\n]*href="\/guide\/app-vs-bill"/);
   assert.doesNotMatch(html, /class="why" aria-label/);   // .why is the landing paragraph's class
+});
+
+// T4a (task 24, Fred, 3 Dec 2026): structured data for search. WebApplication on the home page, Article on each guide.
+// Free, Philippines, English. No ratings or reviews (nothing here is measured, and a made-up rating would be false).
+const ldBlocks = (page) => [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+test('json-ld: the home page has one WebApplication that is free, for the Philippines, in English, with no ratings', () => {
+  const blocks = ldBlocks(html);
+  assert.equal(blocks.length, 1);
+  const ld = blocks[0];
+  assert.equal(ld['@context'], 'https://schema.org');
+  assert.equal(ld['@type'], 'WebApplication');
+  assert.equal(ld.url, 'https://myscnd.app/');
+  assert.ok(html.match(/<title>([^<]+)<\/title>/)[1].startsWith(ld.name), 'name is the start of the page title');
+  assert.equal(ld.inLanguage, 'en');
+  assert.equal(ld.isAccessibleForFree, true);
+  assert.equal(ld.offers.price, '0');
+  assert.equal(ld.areaServed.name, 'Philippines');
+  assert.equal(ld.description, meta('name', 'description'));
+  for (const k of ['aggregateRating', 'review', 'ratingValue']) assert.ok(!JSON.stringify(ld).includes(k), k);
+});
+test('json-ld: each guide has one Article whose headline is the page title and whose url is the canonical', () => {
+  for (const f of guides) {
+    const g = readFileSync(new URL(f, guideDir), 'utf8'), slug = f.replace(/\.html$/, '');
+    const blocks = ldBlocks(g);
+    assert.equal(blocks.length, 1, f);
+    const ld = blocks[0];
+    assert.equal(ld['@type'], 'Article', f);
+    assert.equal(ld.headline, g.match(/<title>([^<]+) \| SCND<\/title>/)[1], f);
+    assert.equal(ld.mainEntityOfPage, `https://myscnd.app/guide/${slug}`, f);
+    assert.equal(ld.inLanguage, 'en', f);
+    assert.match(ld.datePublished, /^\d{4}-\d{2}-\d{2}$/, f);
+    assert.equal(ld.description, g.match(/<meta name="description" content="([^"]+)">/)[1], f);
+    assert.ok(!JSON.stringify(ld).includes('—'), f);
+  }
+});
+
+// T5 (task 24, Fred, 3 Dec 2026): a trust line on the landing and an About page.
+test('landing: one plain trust line sits right after "You need"', () => {
+  assert.match(html, /<p class="need"[^>]*><b>You need:<\/b>[^<]*<\/p>\s*(?:<!--[\s\S]*?-->\s*)?<p class="need trust"[^>]*>Free, with no sign-up, no sales calls and no ties to any installer\.<\/p>/);
+});
+test('about: the page exists in the guides set, is in every footer, the sitemap and the offline list, and names no employer or installer', () => {
+  const about = readFileSync(new URL('about.html', guideDir), 'utf8');
+  const footers = [html, ...guides.map((f) => readFileSync(new URL(f, guideDir), 'utf8'))];
+  for (const [i, page] of footers.entries()) assert.ok(page.includes('<a href="/guide/about">About SCND</a>'), `footer link on page ${i}`);
+  assert.ok(readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8').includes('<loc>https://myscnd.app/guide/about</loc>'));
+  assert.ok(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes('"/guide/about"'));
+  const text = about.replace(/<[^>]+>/g, ' ');
+  for (const word of ['employer', 'Meralco', 'Solar Philippines']) assert.ok(!text.includes(word), `about names ${word}`);
+  // The four things the ticket asks the page to say.
+  assert.match(about, /<h2>Who runs SCND<\/h2>/);
+  assert.match(about, /<h2>Why it exists<\/h2>/);
+  assert.match(about, /<h2>How it is paid for<\/h2>/);
+  assert.match(about, /<h2>What SCND will never do<\/h2>/);
+});
+
+// T7a and T7c (task 24, UI audit 14 Nov 2026 and impeccable P2, 3 Dec 2026).
+test('step rail: steps 1 and 2 are buttons that jump to their sections, step 3 is plain text', () => {
+  const rail = html.match(/<ol class="steps"[\s\S]*?<\/ol>/)[0];
+  assert.equal((rail.match(/<button type="button" class="step-go"/g) ?? []).length, 2);
+  assert.match(rail, /@click="goStep\(1\)"/);
+  assert.match(rail, /@click="goStep\(2\)"/);
+  assert.doesNotMatch(rail, /goStep\(3\)/);
+  assert.match(rail, /:aria-current="step === 1 \? 'step' : 'false'"/);
+  assert.match(rail, /:aria-current="step === 2 \? 'step' : 'false'"/);
+  assert.match(app, /\n    goStep\(n\) \{/);
+});
+test('soft entry warnings are polite live regions', () => {
+  const warns = html.match(/<p class="warn wide"[^>]*>/g) ?? [];
+  assert.ok(warns.length >= 4);
+  for (const w of warns) assert.match(w, /role="status"/, w);
+});
+
+// T7b: Chivo Mono set the comma in a full cell ("₱10 , 800"). Stat figures take the comma and full stop from Chivo, which the
+// page already loads; the face stays Chivo Mono for everything else, and no new file is added.
+test('stat figures: comma and full stop come from Chivo, the rest from Chivo Mono, with no new font file', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  const faces = css.match(/@font-face \{ font-family:"Chivo Mono Stat"[^}]*\}/g) ?? [];
+  assert.equal(faces.length, 3);
+  const comma = faces.find((f) => f.includes('chivo-latin-wght-normal.woff2'));
+  assert.match(comma, /unicode-range:U\+002C, U\+002E;/);
+  const mono = faces.find((f) => f.includes('chivo-mono-latin-wght-normal.woff2'));
+  assert.doesNotMatch(mono, /U\+0000-00FF/, 'the mono face must not also cover the comma');
+  assert.match(mono, /U\+0000-002B, U\+002D, U\+002F-00FF/);
+  assert.match(css, /\.stat b \{ font:700 22px\/1\.25 "Chivo Mono Stat", var\(--num\);/);
+  for (const f of faces) assert.ok(existsSync(new URL('../public' + f.match(/url\("([^"]+)"\)/)[1], import.meta.url)), f);
+});
+
+test('T7d: the expectation card shows on the latest answered bill only, the weather line sits in the answer, and the early tag is short', () => {
+  assert.match(app, /if \(i !== last\) return null;/);
+  assert.doesNotMatch(app, /i !== this\.firstAnswered && i !== last/);
+  assert.match(html, /<p class="sub" x-show="weatherAnswer\(b\)" x-text="weatherAnswer\(b\)"><\/p>/);
+  assert.match(app, /return 'Early estimate';/);
+  assert.doesNotMatch(app, /Early: /);
+  assert.match(html, /<p class="help" x-show="earlyTag" x-text="earlyWhy"><\/p>/);
+  assert.match(html, /<p class="help" x-show="expectCard\(b, i\)\.early" x-text="expectCard\(b, i\)\.earlyWhy"><\/p>/);
 });

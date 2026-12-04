@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { interpolate, isLowDiffuse, lookup, LOW_DIFFUSE_FRACTION } from '../public/js/grid.js';
+import { interpolate, isLowDiffuse, isNearCellEdge, CELL_EDGE_NEAR, lookup, LOW_DIFFUSE_FRACTION } from '../public/js/grid.js';
 import { GSA_MANILA_GHI_KWH_M2_MONTH } from './fixtures-gsa.mjs';
 
 const GRID_PATH = new URL('../public/data/ph-grid.json', import.meta.url);
@@ -85,3 +85,29 @@ for (const [name, [lat, lon]] of Object.entries(SITES)) {
     assert.ok(Math.abs(mean / SPIKE2_ANNUAL_MEAN[name] - 1) <= 0.08, `${name} ${mean.toFixed(3)} vs ${SPIKE2_ANNUAL_MEAN[name]}`);
   });
 }
+
+// T3 (task 24, Fred, 3 Dec 2026). NASA POWER sun cells are 1 degree with centres on the half degrees, so cell edges are the
+// whole degrees. Manila sat on one (121.0 E) and read 10 to 23% too sunny before the P0-2 fix.
+test('isNearCellEdge: on an edge, and at the 0.1 degree boundary, is true; 0.2 away is false', () => {
+  assert.equal(CELL_EDGE_NEAR, 0.1);
+  assert.equal(isNearCellEdge(10.7, 123.0), true);    // Bacolod: on a longitude edge
+  assert.equal(isNearCellEdge(10.3, 123.9), true);    // Cebu: 0.1 from a longitude edge
+  assert.equal(isNearCellEdge(15.1, 120.6), true);    // Angeles: 0.1 from a latitude edge (float: 15.1 - 15 is 0.0999...)
+  assert.equal(isNearCellEdge(10.3, 123.8), false);   // 0.2 from the edge on both axes
+  assert.equal(isNearCellEdge(10.7, 122.6), false);   // Iloilo: 0.3 from the nearest edge
+  assert.equal(isNearCellEdge(8.5, 124.6), false);    // Cagayan de Oro: mid-cell
+});
+test('isNearCellEdge works for any typed coordinate and rejects junk', () => {
+  assert.equal(isNearCellEdge(12.05, 121.5), true);   // 0.05 from a latitude edge
+  assert.equal(isNearCellEdge(12.5, 121.5), false);   // centre of a cell
+  assert.equal(isNearCellEdge(-3.95, 121.5), true);   // negative latitudes use the same whole-degree edges
+  assert.equal(isNearCellEdge(NaN, 121), false);
+  assert.equal(isNearCellEdge(undefined, undefined), false);
+});
+test('isNearCellEdge is false inside the Metro Manila patch that Global Solar Atlas checked', () => {
+  assert.equal(isNearCellEdge(14.6, 121.0), false);   // Manila: on the edge, but fixed and within 5% of GSA (P0-2)
+  assert.equal(isNearCellEdge(14.7, 121.0), false);   // Quezon City
+  assert.equal(isNearCellEdge(14.4, 121.0), false);   // patch corner
+  assert.equal(isNearCellEdge(14.3, 121.0), true);    // just outside the patch
+  assert.equal(isNearCellEdge(14.6, 121.2), false);   // outside the edge distance anyway
+});
