@@ -1,0 +1,23 @@
+# SCND
+
+> A free, private checker for Philippine rooftop solar. Your numbers stay in your browser.
+
+SCND (read "second") checks a rooftop solar system from the owner's own electricity bills and inverter app: Solar performance, Consumption split, Net-metering bill and Degradation. It runs in the browser; bills and kWh are never sent anywhere. A personal project by Alfred Balaga (https://alfredbalaga.com/).
+
+## App
+
+- [Check your system](https://myscnd.app/): Enter system size, tilt and location, then each month's bill and inverter kWh. SCND compares output with the expected yield for your location and weather, and prints a findings sheet of questions for your installer.
+
+## Guides
+
+- [How to read your net-metered electric bill](https://myscnd.app/guide/read-your-bill): A sample net-metered electric bill, line by line: the meter readings, the charges that grow with kWh, the ones that do not, the export credit, and which number goes where in SCND.
+- [Why your solar bill is not zero](https://myscnd.app/guide/net-metering-bill): A net-metered bill in the Philippines, line by line: what export credit is worth, why it is paid at the generation charge, and why fixed charges keep the total above zero.
+- [Why your inverter app and your bill do not match](https://myscnd.app/guide/app-vs-bill): Your inverter app shows what the panels made. Your bill shows only what crossed the meter. How to line the two up and see how much solar your home really used.
+- [What performance ratio (PR) means for your solar](https://myscnd.app/guide/performance-ratio): Performance ratio in plain words: what it measures, the healthy range for Philippine rooftops, and why one cloudy month proves nothing.
+- [How to check a solar quote in the Philippines](https://myscnd.app/guide/solar-quote-check): Check an installer's promised kWh against the sun on your roof before you sign: the PR it needs, and the questions to ask.
+- [How SCND works out its numbers](https://myscnd.app/guide/method): Data sources, sky model, bands, weather check and limits behind SCND, for installers and engineers. Plus how installers can use the findings sheet with clients.
+- [About SCND](https://myscnd.app/guide/about): Who runs SCND, why it exists, how it is paid for and what it will never do. A free rooftop solar check for the Philippines.
+
+## Optional
+
+- [Sitemap](https://myscnd.app/sitemap.xml): Every public page.
